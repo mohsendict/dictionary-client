@@ -1,0 +1,57 @@
+SET UTF-8
+FLAG ASCII
+WORDCHARS ‌
+
+SFX A Y 46
+SFX A 0 ها .
+SFX A 0 ‌ها .
+SFX A 0 های .
+SFX A 0 ‌های .
+SFX A 0 هایی .
+SFX A 0 ‌هایی .
+SFX A 0 هایم .
+SFX A 0 ‌هایم .
+SFX A 0 هایت .
+SFX A 0 ‌هایت .
+SFX A 0 هایش .
+SFX A 0 ‌هایش .
+SFX A 0 هایمان .
+SFX A 0 ‌هایمان .
+SFX A 0 هایتان .
+SFX A 0 ‌هایتان .
+SFX A 0 هایشان .
+SFX A 0 ‌هایشان .
+SFX A 0 ی .
+SFX A 0 ‌ی .
+SFX A 0 ای .
+SFX A 0 ‌ای .
+SFX A 0 یی .
+SFX A 0 ‌یی .
+SFX A 0 ام .
+SFX A 0 ‌ام .
+SFX A 0 ات .
+SFX A 0 ‌ات .
+SFX A 0 اش .
+SFX A 0 ‌اش .
+SFX A 0 مان .
+SFX A 0 ‌مان .
+SFX A 0 تان .
+SFX A 0 ‌تان .
+SFX A 0 شان .
+SFX A 0 ‌شان .
+SFX A 0 تر .
+SFX A 0 ‌تر .
+SFX A 0 ترین .
+SFX A 0 ‌ترین .
+SFX A 0 ترها .
+SFX A 0 ‌ترها .
+SFX A 0 ان .
+SFX A 0 ‌ان .
+SFX A 0 یان .
+SFX A 0 ‌یان .
+
+PFX P Y 4
+PFX P 0 می‌ .
+PFX P 0 نمی‌ .
+PFX P 0 می .
+PFX P 0 نمی .

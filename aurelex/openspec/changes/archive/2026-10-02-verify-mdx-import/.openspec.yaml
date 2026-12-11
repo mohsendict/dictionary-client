@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-10-01
+# No longer a verification-only change. Host testing of the real Collins
+# Dictionary of Law 2nd ed found that an MDX set which ships its assets loose
+# (no .mdd at all) loses them on import: staging kept only .mdx/.mdd, so
+# collinslaw.css and collinslaw2ed.jpg were dropped and every article
+# rendered unstyled. That is a dictionary-management behaviour change, so the
+# marker below is gone and specs/dictionary-management carries the delta.

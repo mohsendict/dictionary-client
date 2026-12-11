@@ -1,0 +1,113 @@
+diff --git a/src/wordfinder.cc b/src/wordfinder.cc
+index 2682e734..b5303c7e 100644
+--- a/src/wordfinder.cc
++++ b/src/wordfinder.cc
+@@ -43,6 +43,7 @@ void WordFinder::prefixMatch( const QString & str,
+   resultsArray.clear();
+   resultsIndex.clear();
+   searchResults.clear();
++  searchResultDicts.clear();
+ 
+   // queuedRequests is empty, so we can safely call startSearch()
+   startSearch();
+@@ -67,6 +68,7 @@ void WordFinder::stemmedMatch( const QString & str,
+   resultsArray.clear();
+   resultsIndex.clear();
+   searchResults.clear();
++  searchResultDicts.clear();
+ 
+   startSearch();
+ }
+@@ -87,6 +89,7 @@ void WordFinder::expressionMatch( const QString & str,
+   resultsArray.clear();
+   resultsIndex.clear();
+   searchResults.clear();
++  searchResultDicts.clear();
+ 
+   startSearch();
+ }
+@@ -100,6 +103,7 @@ void WordFinder::startSearch()
+   {
+     // Clear the requests just in case
+     queuedRequests.clear();
++    requestDictNames.clear();
+ 
+     searchErrorString.clear();
+     searchResultsUncertain = false;
+@@ -136,6 +140,7 @@ void WordFinder::startSearch()
+           requestFinished();
+         } );
+ 
++        requestDictNames[ sr.get() ] = QString::fromUtf8( inputDict->getName().c_str() );
+         queuedRequests.push_back( sr );
+       }
+       catch ( std::exception & e ) {
+@@ -164,6 +169,7 @@ void WordFinder::clear()
+   cancel();
+ 
+   queuedRequests.clear();
++  requestDictNames.clear();
+ }
+ 
+ void WordFinder::requestFinished()
+@@ -405,6 +411,11 @@ void WordFinder::updateResults()
+         resultsArray.back().rank         = INT_MAX;
+         resultsArray.back().wasSuggested = ( weight != 0 );
+         resultsArray.back().rankFeatures = RankFeatures( 0, INT_MAX );
++        {
++          auto dn = requestDictNames.find( request.get() );
++          if ( dn != requestDictNames.end() )
++            resultsArray.back().dictName = dn->second;
++        }
+ 
+         insertResult.first->second = --resultsArray.end();
+       }
+@@ -490,11 +501,13 @@ void WordFinder::updateResults()
+   }
+ 
+   searchResults.clear();
++  searchResultDicts.clear();
+   searchResults.reserve( resultsArray.size() < maxSearchResults ? resultsArray.size() : maxSearchResults );
+ 
+   for ( const auto & i : resultsArray ) {
+     if ( searchResults.size() < maxSearchResults ) {
+       searchResults.emplace_back( QString::fromStdU32String( i.word ), i.wasSuggested );
++      searchResultDicts.push_back( i.dictName );
+     }
+     else {
+       break;
+diff --git a/src/wordfinder.hh b/src/wordfinder.hh
+index 6051f773..fc02601d 100644
+--- a/src/wordfinder.hh
++++ b/src/wordfinder.hh
+@@ -25,6 +25,8 @@ public:
+ private:
+ 
+   SearchResults searchResults;
++  std::vector< QString > searchResultDicts; // Dictionary Client: parallel to searchResults
++  std::map< const void *, QString > requestDictNames;
+   QString searchErrorString;
+   bool searchResultsUncertain;
+   concurrent_list< sptr< Dictionary::WordSearchRequest > > queuedRequests;
+@@ -72,6 +74,7 @@ private:
+     int rank;
+     bool wasSuggested;
+     RankFeatures rankFeatures;
++    QString dictName; // Dictionary Client: first dictionary that matched
+   };
+ 
+   // Maps lowercased string to the original one. This catches all duplicates
+@@ -132,6 +135,13 @@ public:
+   /// Returns the vector containing search results from the last operation.
+   /// If it didn't finish yet, the result is not final and may be changing
+   /// over time.
++  /// Dictionary Client: name of the first dictionary (in list order) that
++  /// produced each entry of getResults(), same order and size.
++  const std::vector< QString > & getResultDicts() const
++  {
++    return searchResultDicts;
++  }
++
+   const SearchResults & getResults() const
+   {
+     return searchResults;

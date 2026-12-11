@@ -1,0 +1,64 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+*.jks
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Native / Qt
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.so
+# ...except the vendored Android OpenSSL, which is deliberately tracked: the
+# Qt TLS backend dlopen()s these at run time, so a release built without them
+# ships an app with no working TLS. See app/openssl/README.md.
+!app/openssl/**/*.so
+*.o
+*.a
+build-host/
+
+# Vcpkg / toolchain cache
+vcpkg_installed/
+# qt-quick experiment build outputs
+/build-qtquick/
+/build-smoke/
+/build-gh/
+/build-article-server-test/
+
+aqtinstall.log
+
+# Python
+__pycache__/
+*.pyc
+
+# Converter output (regenerate with scripts/kaikki-to-dsl.py)
+dist/
+
+# Scratch / personal design notes (not part of the shipped docs)
+docs/DESIGN-v2.md
+
+# Local agent/session state (never part of the project)
+.openchamber/
+
+build-app-tests/
+
+# Local credentials — the Play service-account key (PLAY_SERVICE_ACCOUNT_JSON)
+# must never reach the repository; it lives in ~/.play/play-sa.json.
+.play/
+*service-account*.json
+play-sa*.json

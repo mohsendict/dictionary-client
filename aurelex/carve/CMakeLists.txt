@@ -1,0 +1,233 @@
+# Aurelex engine carve — compiles a subset of upstream goldendict-ng
+# into libaurelex.so. Upstream sources (engine/) are selected, never modified;
+# every deviation lives in the boundary layer (gd_boundary.cc, shims).
+#
+# Qt:  Core + Xml + Concurrent + Gui + Widgets (prebuilt kit via aqt).
+#      QtGui is linked because article_maker uses QTextDocumentFragment/
+#      QStyleHints and dict backends pull tiff.cc (QApplication/QScreen).
+#      QtWidgets is needed by config.cc/utils.hh headers; linking it is
+#      cheaper than stubbing.
+# Deps: cross-compiled for android via vcpkg (zlib bzip2 liblzma lzo fmt
+#       xapian); xapian for the android triplets is provided by
+#       scripts/build-xapian-android.sh (see design.md D2). opencc/hunspell/
+#       libiconv cut for v1 (design D6).
+cmake_minimum_required(VERSION 3.18)
+project(aurelex_engine LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+set(ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../engine")
+
+# App-private file root for PROGRAM_DATA_DIR.
+set(PROGRAM_FILES_ROOT "/data/data/com.mohsen.dictionaryclient/files")
+
+# Qt kit + vcpkg base, passed from the consuming build (build.ps1 / CI) via
+# QT_BASE / QT_HOST_PATH / VCPKG_BASE.
+if(NOT QT_BASE)
+    message(FATAL_ERROR "QT_BASE must be set (gradle arg)")
+endif()
+if(NOT QT_HOST_PATH)
+    message(FATAL_ERROR "QT_HOST_PATH must be set (gradle arg)")
+endif()
+if(NOT VCPKG_BASE)
+    message(FATAL_ERROR "VCPKG_BASE must be set (gradle arg)")
+endif()
+
+# Map the ABI Gradle hands us to the matching Qt kit and vcpkg triplet.
+# A host build (smoke test, no ANDROID_ABI) uses QT_BASE directly.
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(QT_ANDROID_ROOT "${QT_BASE}/android_arm64_v8a")
+    set(VCPKG_TRIPLET "arm64-android")
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(QT_ANDROID_ROOT "${QT_BASE}/android_x86_64")
+    set(VCPKG_TRIPLET "x64-android")
+elseif(NOT DEFINED ANDROID_ABI OR ANDROID_ABI STREQUAL "")
+    set(QT_ANDROID_ROOT "${QT_BASE}")
+    # Host builds (the CI smoke tool) pick the vcpkg triplet for the host OS.
+    if(WIN32)
+        set(VCPKG_TRIPLET "x64-windows")
+    elseif(APPLE)
+        set(VCPKG_TRIPLET "x64-osx")
+    else()
+        set(VCPKG_TRIPLET "x64-linux")
+    endif()
+else()
+    message(FATAL_ERROR "Unsupported ABI: ${ANDROID_ABI}")
+endif()
+
+# The android NDK toolchain resets CMAKE_PREFIX_PATH, so point each Qt
+# package config directly. QT_HOST_PATH gives cross-compiles the host tools
+# (moc, rcc) from a desktop kit of the same Qt version.
+set(Qt6_DIR          "${QT_ANDROID_ROOT}/lib/cmake/Qt6"          CACHE PATH "" FORCE)
+set(Qt6Core_DIR      "${QT_ANDROID_ROOT}/lib/cmake/Qt6Core"      CACHE PATH "" FORCE)
+set(Qt6Gui_DIR       "${QT_ANDROID_ROOT}/lib/cmake/Qt6Gui"       CACHE PATH "" FORCE)
+set(Qt6Xml_DIR       "${QT_ANDROID_ROOT}/lib/cmake/Qt6Xml"       CACHE PATH "" FORCE)
+set(Qt6Concurrent_DIR "${QT_ANDROID_ROOT}/lib/cmake/Qt6Concurrent" CACHE PATH "" FORCE)
+set(Qt6Widgets_DIR   "${QT_ANDROID_ROOT}/lib/cmake/Qt6Widgets"   CACHE PATH "" FORCE)
+set(VCPKG_ANDROID_ROOT "${VCPKG_BASE}/installed/${VCPKG_TRIPLET}")
+link_directories("${VCPKG_ANDROID_ROOT}/lib")
+
+find_package(Qt6 REQUIRED COMPONENTS Core Xml Concurrent Gui Widgets)
+
+set(AURELEX_CARVE_SOURCES
+    # --- carved upstream sources (StarDict-first minimal set) ---
+    ${ENGINE_DIR}/src/article_maker.cc
+    ${ENGINE_DIR}/src/wordfinder.cc
+    ${ENGINE_DIR}/src/config.cc
+    ${ENGINE_DIR}/src/langcoder.cc
+    ${ENGINE_DIR}/src/language.cc
+    ${ENGINE_DIR}/src/dictionary_group.cc
+    ${ENGINE_DIR}/src/instances.cc
+    ${ENGINE_DIR}/src/pronounceengine.cc
+    ${ENGINE_DIR}/src/tiff.cc
+
+    ${ENGINE_DIR}/src/common/folding.cc
+    ${ENGINE_DIR}/src/common/globalbroadcaster.cc
+    ${ENGINE_DIR}/src/common/globalregex.cc
+    ${ENGINE_DIR}/src/common/htmlescape.cc
+    ${ENGINE_DIR}/src/common/iconv.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/ftshelpers_stub.cc
+    ${ENGINE_DIR}/src/common/text.cc
+    ${ENGINE_DIR}/src/common/utils.cc
+    ${ENGINE_DIR}/src/common/wildcard.cc
+    ${ENGINE_DIR}/src/common/filetype.cc
+    ${ENGINE_DIR}/src/common/dictionary_icon_name.cc
+
+    ${ENGINE_DIR}/src/dict/utils/decompress.cc
+    ${ENGINE_DIR}/src/dict/utils/dictfile.cc
+    ${ENGINE_DIR}/src/dict/utils/indexedzip.cc
+    ${ENGINE_DIR}/src/dict/utils/ripemd.cc
+    ${ENGINE_DIR}/src/dict/utils/splitfile.cc
+    ${ENGINE_DIR}/src/dict/utils/ufile.cc
+    ${ENGINE_DIR}/src/dict/utils/zipfile.cc
+    ${ENGINE_DIR}/src/dict/utils/dictzip.c
+
+    ${ENGINE_DIR}/src/audiolink.cc
+    ${ENGINE_DIR}/src/dict/dictionary.cc
+    ${ENGINE_DIR}/src/dict/btreeidx.cc
+    ${ENGINE_DIR}/src/dict/chunkedstorage.cc
+    ${ENGINE_DIR}/src/dict/stardict.cc
+    ${ENGINE_DIR}/src/dict/xdxf2html.cc
+    ${ENGINE_DIR}/src/dict/xdxf.cc
+
+    ${ENGINE_DIR}/src/dict/mdx.cc
+    ${ENGINE_DIR}/src/dict/mdictparser.cc
+    ${ENGINE_DIR}/src/dict/dsl.cc
+    ${ENGINE_DIR}/src/dict/dsl_details.cc
+
+    # --- Dictionary Client: every other file-based reader ---
+    ${ENGINE_DIR}/src/dict/bgl.cc
+    ${ENGINE_DIR}/src/dict/bgl_babylon.cc
+    ${ENGINE_DIR}/src/dict/lsa.cc
+    ${ENGINE_DIR}/src/dict/dictdfiles.cc
+    ${ENGINE_DIR}/src/dict/sdict.cc
+    ${ENGINE_DIR}/src/dict/aard.cc
+    ${ENGINE_DIR}/src/dict/zipsounds.cc
+    ${ENGINE_DIR}/src/dict/gls.cc
+    ${ENGINE_DIR}/src/dict/slob.cc
+    ${ENGINE_DIR}/src/dict/zim.cc
+    ${ENGINE_DIR}/src/dict/epwing.cc
+    ${ENGINE_DIR}/src/dict/epwing_book.cc
+    ${ENGINE_DIR}/src/dict/epwing_charmap.cc
+    ${ENGINE_DIR}/src/dict/hunspell.cc
+    ${ENGINE_DIR}/src/dict/sounddir.cc
+
+    # --- boundary layer (ours, not upstream) ---
+    gd_boundary.cc
+)
+
+set(AURELEX_CARVE_INCLUDES
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${ENGINE_DIR}/src
+    ${ENGINE_DIR}/src/common
+    ${ENGINE_DIR}/src/dict
+    ${ENGINE_DIR}/src/dict/utils
+    ${ENGINE_DIR}/src/audio
+    ${VCPKG_ANDROID_ROOT}/include
+)
+
+set(AURELEX_CARVE_LIBS
+    Qt6::Core
+    Qt6::Xml
+    Qt6::Concurrent
+    Qt6::Gui
+    Qt6::Widgets
+    z
+    bz2
+    lzma
+    lzo2
+    fmt
+    # Dictionary Client format deps (static, tools/deps/arm64-android)
+    zim
+    icui18n icuuc icudata
+    zstd
+    eb
+    hunspell-1.7
+    vorbisfile vorbis ogg
+)
+
+# Host (Windows) builds need GNU libiconv for <iconv.h>; Linux/macOS provide
+# iconv() in libc (vcpkg's libiconv port builds nothing there). Android gets
+# iconv from bionic at API 28+ (design D6) via the platform.
+if(WIN32 AND NOT ANDROID)
+    list(APPEND AURELEX_CARVE_LIBS iconv)
+endif()
+
+# Linux/macOS xapian links against libuuid (the vcpkg xapian port pulls libuuid
+# in as a dependency for those triplets); the Android carve uses bionic's uuid.
+if(NOT WIN32 AND NOT ANDROID)
+    list(APPEND AURELEX_CARVE_LIBS uuid)
+endif()
+
+# NOTE: deliberately NOT defining MAKE_CHINESE_CONVERSION_SUPPORT — that
+# would pull opencc (cut in v1, design D6). Chinese transliteration is a
+# desktop nicety; the 3 core formats don't need it for article body work.
+
+# config.cc references PROGRAM_DATA_DIR (upstream defines it in the packaging
+# files). Point it at Android app-private storage; used for locale/styles.
+add_compile_definitions(PROGRAM_DATA_DIR="${PROGRAM_FILES_ROOT}")
+# Dictionary Client: ZIM (libzim) and EPWING (libeb) readers enabled.
+add_compile_definitions(MAKE_ZIM_SUPPORT EPWING_SUPPORT)
+
+# The carve compiles once (object library) and is reused by both the Android
+# shared library and the host smoke-tool (design: boundary stays single-source).
+# Dictionary Client 0.0.9: Lingvo LSD/LUD decoder (lsd2dsl, MIT). C++20 with
+# -fno-char8_t as upstream builds it; boost replaced by tiny shims (shim/boost).
+set(DC_LSD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lsd2dsl")
+file(GLOB DC_LSD_SOURCES "${DC_LSD_DIR}/lingvo/*.cpp" "${DC_LSD_DIR}/common/*.cpp" "${DC_LSD_DIR}/dc_lsd.cpp")
+set_source_files_properties(${DC_LSD_SOURCES} PROPERTIES COMPILE_OPTIONS "-std=c++20;-fno-char8_t;-DFMT_HEADER_ONLY;-I${DC_LSD_DIR};-I${DC_LSD_DIR}/shim;-w")
+list(APPEND AURELEX_CARVE_SOURCES ${DC_LSD_SOURCES})
+# Dictionary Client 0.0.11: Lingoes LD2 reader (port of kdictionary-lingoes, GPLv3).
+list(APPEND AURELEX_CARVE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/ld2/dc_ld2.cpp")
+
+
+add_library(aurelex_carve OBJECT ${AURELEX_CARVE_SOURCES})
+set_target_properties(aurelex_carve PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(aurelex_carve PRIVATE ${AURELEX_CARVE_INCLUDES})
+target_link_libraries(aurelex_carve PRIVATE ${AURELEX_CARVE_LIBS})
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(aurelex_carve PRIVATE -Wall -Wextra)
+endif()
+
+# Host smoke tool (task 1.6 spike): only built when requested.
+option(AURELEX_BUILD_SMOKE "Build the host gd_* smoke tool" OFF)
+if(AURELEX_BUILD_SMOKE)
+    add_executable(aurelex_smoke smoke/main.cpp $<TARGET_OBJECTS:aurelex_carve>)
+    target_include_directories(aurelex_smoke PRIVATE ${AURELEX_CARVE_INCLUDES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/../app")
+    target_link_libraries(aurelex_smoke PRIVATE aurelex_carve ${AURELEX_CARVE_LIBS})
+    if(MSVC)
+        target_link_options(aurelex_smoke PRIVATE /MAP)
+    endif()
+endif()
+
+# Windows: ntohl/host-order functions come from Winsock; bionic provides them
+# on Android.
+if(WIN32 AND NOT ANDROID)
+    target_link_libraries(aurelex_carve PRIVATE ws2_32)
+endif()

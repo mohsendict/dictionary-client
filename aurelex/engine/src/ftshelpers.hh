@@ -1,0 +1,77 @@
+#pragma once
+
+#include <QString>
+#include <QList>
+#include <QtConcurrentRun>
+#include <functional>
+#include "dict/dictionary.hh"
+#include "btreeidx.hh"
+#include "fulltextsearch.hh"
+#include "folding.hh"
+
+namespace FtsHelpers {
+
+bool ftsIndexIsOldOrBad( BtreeIndexing::BtreeDictionary * dict );
+
+// Aurelex patch (0004): cooperative slicing. When set, makeFTSIndex() calls the
+// hook periodically (bounded by a wall-clock slice) so the caller can briefly
+// release its engine lock and let other work interleave with the build. The
+// hook runs on the build thread; pass an empty function to clear it.
+void setYieldCallback( std::function< void() > cb );
+
+void makeFTSIndex( BtreeIndexing::BtreeDictionary * dict, QAtomicInt & isCancelled );
+
+class FTSResultsRequest: public Dictionary::DataRequest
+{
+  BtreeIndexing::BtreeDictionary & dict;
+
+  QString searchString;
+  int searchMode;
+  bool matchCase;
+
+  QAtomicInt isCancelled;
+
+  QAtomicInt results;
+  QFuture< void > f;
+
+  QList< FTS::FtsHeadword > * foundHeadwords;
+
+public:
+
+  FTSResultsRequest( BtreeIndexing::BtreeDictionary & dict_,
+                     const QString & searchString_,
+                     int searchMode_,
+                     bool matchCase_,
+                     bool ignoreDiacritics_ ):
+    dict( dict_ ),
+    searchString( searchString_ ),
+    searchMode( searchMode_ ),
+    matchCase( matchCase_ )
+  {
+    if ( ignoreDiacritics_ )
+      searchString =
+        QString::fromStdU32String( Folding::applyDiacriticsOnly( Text::removeTrailingZero( searchString_ ) ) );
+
+    foundHeadwords = new QList< FTS::FtsHeadword >;
+    results        = 0;
+    f              = QtConcurrent::run( [ this ]() {
+      this->run();
+    } );
+  }
+
+  void run();
+  virtual void cancel()
+  {
+    isCancelled.ref();
+  }
+
+  ~FTSResultsRequest()
+  {
+    isCancelled.ref();
+    f.waitForFinished();
+
+    delete foundHeadwords;
+  }
+};
+
+} // namespace FtsHelpers

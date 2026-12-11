@@ -1,0 +1,332 @@
+{
+  "releaseTag": "catalog-data",
+  "baseUrl": "https://github.com/rg-software/aurelex/releases/download",
+  "entries": [
+    {
+      "id": "kaikki-en",
+      "name": "Aurelex Kaikki English",
+      "names": {
+        "ru": "Aurelex Kaikki английский",
+        "ja": "Aurelex Kaikki 英語解説辞典"
+      },
+      "langFrom": "en",
+      "langTo": "en",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_en-en.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_en-en.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "kaikki-ja",
+      "name": "Aurelex Kaikki Japanese",
+      "names": {
+        "ru": "Aurelex Kaikki японский",
+        "ja": "Aurelex Kaikki 日本語解説辞典"
+      },
+      "langFrom": "ja",
+      "langTo": "ja",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_ja-ja.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_ja-ja.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "kaikki-ru",
+      "name": "Aurelex Kaikki Russian",
+      "names": {
+        "ru": "Aurelex Kaikki русский",
+        "ja": "Aurelex Kaikki ロシア語解説辞典"
+      },
+      "langFrom": "ru",
+      "langTo": "ru",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_ru-ru.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_ru-ru.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-en-ru",
+      "name": "Aurelex Tatoeba En → Ru",
+      "names": {
+        "ru": "Aurelex Tatoeba англ → рус"
+      },
+      "langFrom": "en",
+      "langTo": "ru",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_en-ru.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ru-en",
+      "name": "Aurelex Tatoeba Ru → En",
+      "names": {
+        "ru": "Aurelex Tatoeba рус → англ"
+      },
+      "langFrom": "ru",
+      "langTo": "en",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ru-en.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-en-ru",
+      "name": "Aurelex WordNet En → Ru",
+      "names": {
+        "ru": "Aurelex WordNet англ → рус"
+      },
+      "langFrom": "en",
+      "langTo": "ru",
+      "attribution": "Princeton WordNet, RuWordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_en-ru.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_en-ru.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ru-en",
+      "name": "Aurelex WordNet Ru → En",
+      "names": {
+        "ru": "Aurelex WordNet рус → англ"
+      },
+      "langFrom": "ru",
+      "langTo": "en",
+      "attribution": "Princeton WordNet, RuWordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ru-en.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ru-en.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-en-ja",
+      "name": "Aurelex Tatoeba En → Ja",
+      "names": {
+        "ru": "Aurelex Tatoeba англ → яп",
+        "ja": "Aurelex Tatoeba 英日"
+      },
+      "langFrom": "en",
+      "langTo": "ja",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_en-ja.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ja-en",
+      "name": "Aurelex Tatoeba Ja → En",
+      "names": {
+        "ru": "Aurelex Tatoeba яп → англ",
+        "ja": "Aurelex Tatoeba 日英"
+      },
+      "langFrom": "ja",
+      "langTo": "en",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ja-en.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ja-ru",
+      "name": "Aurelex Tatoeba Ja → Ru",
+      "names": {
+        "ru": "Aurelex Tatoeba яп → рус",
+        "ja": "Aurelex Tatoeba 日露"
+      },
+      "langFrom": "ja",
+      "langTo": "ru",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ja-ru.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ru-ja",
+      "name": "Aurelex Tatoeba Ru → Ja",
+      "names": {
+        "ru": "Aurelex Tatoeba рус → яп",
+        "ja": "Aurelex Tatoeba 露日"
+      },
+      "langFrom": "ru",
+      "langTo": "ja",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ru-ja.dsl.dz"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-en-ja",
+      "name": "Aurelex WordNet En → Ja",
+      "names": {
+        "ru": "Aurelex WordNet англ → яп",
+        "ja": "Aurelex WordNet 英和"
+      },
+      "langFrom": "en",
+      "langTo": "ja",
+      "attribution": "Princeton WordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Free to use with attribution",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_en-ja.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_en-ja.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ja-en",
+      "name": "Aurelex WordNet Ja → En",
+      "names": {
+        "ru": "Aurelex WordNet яп → англ",
+        "ja": "Aurelex WordNet 和英"
+      },
+      "langFrom": "ja",
+      "langTo": "en",
+      "attribution": "Princeton WordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Free to use with attribution",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ja-en.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ja-en.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ja-ru",
+      "name": "Aurelex WordNet Ja → Ru",
+      "names": {
+        "ru": "Aurelex WordNet яп → рус",
+        "ja": "Aurelex WordNet 和露"
+      },
+      "langFrom": "ja",
+      "langTo": "ru",
+      "attribution": "Princeton WordNet, RuWordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ja-ru.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ja-ru.dsl.files.zip"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ru-ja",
+      "name": "Aurelex WordNet Ru → Ja",
+      "names": {
+        "ru": "Aurelex WordNet рус → яп",
+        "ja": "Aurelex WordNet 露和"
+      },
+      "langFrom": "ru",
+      "langTo": "ja",
+      "attribution": "Princeton WordNet, RuWordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ru-ja.dsl.dz"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ru-ja.dsl.files.zip"
+        }
+      ]
+    }
+  ]
+}

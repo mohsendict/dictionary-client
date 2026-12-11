@@ -1,0 +1,209 @@
+name: Build Check
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - dev
+      - master
+      - experimental
+      - staged
+jobs:
+  job_ubuntu_build_check:
+    name: ubuntu Build and analyze
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+
+          sudo apt-get install -y --fix-missing build-essential ninja-build ccache \
+          libvorbis-dev zlib1g-dev libhunspell-dev x11proto-record-dev \
+          libxtst-dev liblzo2-dev libbz2-dev \
+          libavutil-dev libavformat-dev libeb16-dev \
+          libzstd-dev libxkbcommon-dev \
+          libxapian-dev libzim-dev libopencc-dev libfmt-dev \
+          qt6-5compat-dev \
+          qt6-base-dev \
+          qt6-multimedia-dev \
+          qt6-speech-dev \
+          qt6-svg-dev \
+          qt6-tools-dev \
+          qt6-tools-dev-tools \
+          qt6-webchannel-dev \
+          libtomlplusplus-dev \
+          qt6-webengine-dev
+      - uses: actions/checkout@v6
+        with:
+          submodules: false
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-ubuntu
+      - name: Run build
+        run: |
+          export CXXFLAGS="-Wall"
+          mkdir build_dir
+          cmake -S . \
+            -B ./build_dir \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -G Ninja
+          cd ./build_dir
+          ninja -k 0
+  job_macos_build_check:
+    name: macos Build and analyze
+    permissions:
+      contents: read
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: false
+      - name: Install dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew install --force --overwrite \
+          ccache \
+          opencc \
+          ffmpeg@6 \
+          libao \
+          libiconv \
+          bzip2 \
+          lzip \
+          libvorbis \
+          hunspell \
+          xapian \
+          fmt \
+          libzim \
+          tomlplusplus \
+          qt || true
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-macos
+      - name: Cache EB
+        id: cache-eb
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libeb*
+            /usr/local/include/eb
+            /usr/local/bin/eb*
+          key: ${{ runner.os }}-${{ runner.arch }}-eb-v4.4.3
+      - name: Install eb
+        if: steps.cache-eb.outputs.cache-hit != 'true'
+        run: |
+          wget https://github.com/mistydemeo/eb/releases/download/v4.4.3/eb-4.4.3.tar.bz2
+          tar xvjf eb-4.4.3.tar.bz2
+          cd eb-4.4.3 && ./configure && make -j 8 && sudo make install && cd ..
+      - name: Run build
+        run: |
+          mkdir build_dir
+          export CXXFLAGS="-Wall"
+          export PKG_CONFIG_PATH="`brew --prefix ffmpeg@6`/lib/pkgconfig:$PKG_CONFIG_PATH"
+          cmake -S . \
+            -B ./build_dir \
+            -G Ninja \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DWITH_FFMPEG_PLAYER=ON \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cd ./build_dir
+          ninja -k 0
+
+  job_window_build_check:
+    name: windows Build and analyze
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    steps:
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: 6.10.3
+          arch: win64_msvc2022_64
+          modules: qtwebengine qtwebchannel qtpositioning qt5compat qtmultimedia qtimageformats qtspeech
+          # setup-python: 'false'
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Run build
+        run: |
+          New-Item -Path './build_dir' -ItemType Directory
+          cmake -S . -B "./build_dir" `
+            -G Ninja `
+            -DWITH_VCPKG_BREAKPAD=ON `
+            -DCMAKE_C_COMPILER="cl.exe" -DCMAKE_CXX_COMPILER="cl.exe" `
+            -DWITH_FFMPEG_PLAYER=OFF
+          cd "./build_dir"
+          ninja -k 0
+
+  job_archlinux_build_check:
+    name: archlinux Build and analyze
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/archlinux/archlinux:base-devel
+    steps:
+      - name: Print Version
+        run: |
+          if [[ -f /etc/os-release ]]; then
+            cat /etc/os-release
+          fi
+      - name: Install dependencies
+        run: |
+          # https://github.com/archlinux/archlinux-docker
+          # base-devel is already included in the `base-devel` image
+          pacman --noconfirm -Syuu \
+          cmake \
+          ffmpeg \
+          fmt \
+          hunspell \
+          libvorbis \
+          libxtst \
+          libzim \
+          lzo \
+          ninja \
+          opencc \
+          qt6-5compat \
+          qt6-base \
+          qt6-multimedia \
+          qt6-speech \
+          qt6-svg \
+          qt6-tools \
+          qt6-webengine \
+          tomlplusplus \
+          xapian-core
+
+      - uses: actions/checkout@v6
+        with:
+          submodules: false
+      - name: Run build
+        run: |
+          mkdir build_dir
+          # eb is only available in AUR, so it is disabled
+          export CXXFLAGS="-Wall"
+          cmake -S . \
+            -B ./build_dir \
+            -G Ninja \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+            -DWITH_EPWING_SUPPORT=OFF \
+            -DWITH_FFMPEG_PLAYER=ON \
+            -DWITH_TTS=ON
+          cd "./build_dir"
+          ninja -k 0

@@ -1,0 +1,80 @@
+diff --git a/src/common/folding.cc b/src/common/folding.cc
+index af7f2098..4e962867 100644
+--- a/src/common/folding.cc
++++ b/src/common/folding.cc
+@@ -18,11 +18,48 @@ bool isCombiningMark( char32_t ch )
+   return QChar::isMark( ch );
+ }
+ 
++namespace {
++/// Dictionary Client: Persian/Arabic-script and invisible-format folding.
++/// Drops format characters (ZWNJ U+200C, ZWJ, LRM/RLM and other Cf) and the
++/// tatweel, and unifies letter variants Persian text is commonly typed with:
++/// Arabic yeh/alef maksura -> Persian yeh, Arabic kaf -> keheh, heh with yeh
++/// above / ae -> heh, alef wasla -> alef. Runs after NFKD, so hamza/madda
++/// marks are already split off and removed with the other marks.
++QString foldArabicScript( QString s )
++{
++  s.removeIf( []( const QChar & ch ) {
++    return ch.category() == QChar::Other_Format || ch.unicode() == 0x0640;
++  } );
++  for ( QChar & ch : s ) {
++    switch ( ch.unicode() ) {
++      case 0x064A: // ARABIC LETTER YEH
++      case 0x0649: // ALEF MAKSURA
++      case 0x06D2: // YEH BARREE
++        ch = QChar( 0x06CC );
++        break;
++      case 0x0643: // ARABIC LETTER KAF
++        ch = QChar( 0x06A9 );
++        break;
++      case 0x06C0: // HEH WITH YEH ABOVE (ezafe)
++      case 0x06D5: // AE
++      case 0x06C1: // HEH GOAL
++        ch = QChar( 0x0647 );
++        break;
++      case 0x0671: // ALEF WASLA
++        ch = QChar( 0x0627 );
++        break;
++      default:
++        break;
++    }
++  }
++  return s;
++}
++} // namespace
++
+ std::u32string apply( const std::u32string & in, bool preserveWildcards )
+ {
+   // remove diacritics (normalization), white space, punt,
+-  auto temp = QString::fromStdU32String( in )
+-                .normalized( QString::NormalizationForm_KD )
++  auto temp = foldArabicScript( QString::fromStdU32String( in ).normalized( QString::NormalizationForm_KD ) )
+                 .remove( RX::markSpace )
+                 .removeIf( [ preserveWildcards ]( const QChar & ch ) -> bool {
+                   return ch.isPunct()
+diff --git a/src/dict/btreeidx.cc b/src/dict/btreeidx.cc
+index 330cba8b..95cc4b1f 100644
+--- a/src/dict/btreeidx.cc
++++ b/src/dict/btreeidx.cc
+@@ -752,7 +752,10 @@ void BtreeIndex::antialias( const std::u32string & str, vector< WordArticleLink
+ {
+   std::u32string caseFolded = Folding::applySimpleCaseOnly( Text::normalize( str ) );
+   if ( ignoreDiacritics ) {
+-    caseFolded = Folding::applyDiacriticsOnly( caseFolded );
++    // Dictionary Client: "ignore diacritics" matches on the full index folding
++    // (accents, umlauts, full case folding such as ß/ss, Persian letter
++    // variants, ZWNJ), so whatever reaches the chain via the index survives.
++    caseFolded = Folding::apply( caseFolded );
+   }
+ 
+   if ( GlobalBroadcaster::instance()->getPreference()->ignorePunctuation ) {
+@@ -765,7 +768,7 @@ void BtreeIndex::antialias( const std::u32string & str, vector< WordArticleLink
+     std::u32string entry =
+       Folding::applySimpleCaseOnly( Text::normalize( Text::toUtf32( chain[ x ].prefix + chain[ x ].word ) ) );
+     if ( ignoreDiacritics ) {
+-      entry = Folding::applyDiacriticsOnly( entry );
++      entry = Folding::apply( entry );
+     }
+ 
+     if ( GlobalBroadcaster::instance()->getPreference()->ignorePunctuation ) {

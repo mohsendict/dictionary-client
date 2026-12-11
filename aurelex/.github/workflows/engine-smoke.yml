@@ -1,0 +1,339 @@
+name: engine smoke
+
+# Merge-contract gate (design D3, task 6.2): after any engine bump (patched
+# submodule change), apply patches/, build the carve as a host smoke tool, and
+# assert the known "smoke" word looks up to non-empty HTML. A failing smoke
+# stops the bump.
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "engine/**"
+      - "patches/**"
+      - "carve/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+    inputs:
+      engine_tag:
+        description: "New goldendict-ng tag to test (leave empty to use engine/)"
+        required: false
+        default: ""
+
+jobs:
+  smoke:
+    runs-on: windows-2022
+    env:
+      QT_VERSION: "6.9.3"
+      QT_ARCH: "win64_msvc2022_64"
+      VCPKG_ROOT: "${{ github.workspace }}/vcpkg"
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: (Optional) Bump engine submodule to workflow_dispatch tag
+        if: inputs.engine_tag != ''
+        run: |
+          git -C engine fetch --tags
+          git -C engine checkout "${{ inputs.engine_tag }}"
+          git submodule update --init --recursive
+
+      - name: Apply deviation patches
+        shell: bash
+        run: ./scripts/apply-patches.sh
+
+      - name: Setup Python / aqtinstall
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Pin py7zr==1.1.0: the 1.1.3 path-sanitization change (miurahr/py7zr#743)
+      # raises "Bad7zFile: Specified path is bad" on spurious './' members in Qt
+      # archives, breaking the install on Windows roughly half the time.
+      - run: pip install "py7zr==1.1.0"
+      - run: pip install aqtinstall
+
+      - name: Install Qt host kit (moc/rcc + libs)
+        shell: bash
+        run: |
+          python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} ${{ env.QT_ARCH }} -O "${{ github.workspace }}/qt"
+
+      - name: Setup vcpkg (cross-compiled deps mimicked on host)
+        shell: bash
+        run: |
+          # Baseline matches local dev (C:\vcpkg @ 2026.07.29). Older baselines
+          # (e.g. 2024.05.24) reference a pkgconf package that has since been
+          # removed from the MSYS2 mirrors, breaking the bzip2 port build.
+          git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git "${{ env.VCPKG_ROOT }}" || true
+          "${{ env.VCPKG_ROOT }}/bootstrap-vcpkg.bat" -disableMetrics
+          "${{ env.VCPKG_ROOT }}/vcpkg.exe" install zlib bzip2 liblzma lzo fmt libiconv xapian --triplet x64-windows
+
+      - name: Configure host smoke build
+        shell: bash
+        run: |
+          cmake -S carve -B build-gh -G "Visual Studio 17 2022" -A x64 \
+            -DQT_BASE="${{ github.workspace }}/qt/${{ env.QT_VERSION }}/msvc2022_64" \
+            -DQT_HOST_PATH="${{ github.workspace }}/qt/${{ env.QT_VERSION }}/msvc2022_64" \
+            -DVCPKG_BASE="${{ env.VCPKG_ROOT }}" \
+            -DAURELEX_BUILD_SMOKE=ON
+
+      - name: Build smoke tool
+        shell: bash
+        run: |
+          cmake --build build-gh --config Release --target aurelex_smoke
+
+      - name: Generate smoke StarDict fixture
+        shell: bash
+        run: |
+          python scripts/make-smoke-stardict.py "$RUNNER_TEMP/dic"
+          # The index directory is a sibling-free subdirectory of the config
+          # dir, mirroring the app's files/index/ layout. The engine appends the
+          # dictionary id to it (fix-index-directory-path-separator, design.md
+          # D3); the smoke tool also creates it, this keeps CI explicit.
+          mkdir -p "$RUNNER_TEMP/cfg/index"
+
+      - name: Generate DSL + .dsl.dz fixture (compressed DSL path)
+        shell: bash
+        run: |
+          python scripts/make-example-dicts.py "$RUNNER_TEMP/dsl"
+          # Copy the compressed variant into the smoke dict folder so the scan
+          # also exercises the dictzip (.dsl.dz) reader.
+          cp "$RUNNER_TEMP/dsl/aurelex-basic.dsl.dz" "$RUNNER_TEMP/dic/"
+          # Its sibling resource dir too, so the bres:// resource path has a
+          # fixture to resolve (fix-article-server-gui-reentrancy). The engine
+          # finds aurelex-basic.dsl.files/ by stripping the trailing ".dz" from
+          # the dictionary name (engine/src/dict/dsl.cc:279-284).
+          cp -r "$RUNNER_TEMP/dsl/aurelex-basic.dsl.files" "$RUNNER_TEMP/dic/"
+          # Nested-subfolder fixture (recursion): the lingvo (distinct-headword)
+          # DSL goes into a subfolder so the scan must recurse to find it.
+          mkdir -p "$RUNNER_TEMP/dic/nested"
+          cp "$RUNNER_TEMP/dsl/aurelex-lingvo.dsl" "$RUNNER_TEMP/dic/nested/"
+
+      - name: Generate MDict (.mdx) fixture
+        shell: bash
+        run: |
+          # MDict had no fixture at all, so the whole MDX import path -- and in
+          # particular the engine's index build for it -- was never exercised by
+          # CI. That gap let a defect ship in which the index build hangs
+          # forever on Android (fix-iconv-nonprogress-loop). A real dictionary
+          # reproducing it is copyrighted, so this generates an equivalent
+          # synthetic one. It goes in its own folder: the fixture's headwords
+          # must not collide with the StarDict fixture's in the combined folder.
+          python scripts/make-smoke-mdx.py "$RUNNER_TEMP/mdx"
+
+      - name: Run smoke and assert non-empty HTML
+        shell: bash
+        run: |
+          # The carve links Qt6Core/Gui/Xml and vcpkg deps by plain name
+          # (link_directories, so CMake never copies their DLLs). On a bare
+          # runner with nothing on PATH the Windows loader aborts with a bare
+          # exit code 127 and no output. Stage every runtime DLL next to the
+          # exe (Qt + platform plugin + vcpkg bin) to make loading independent
+          # of the runner's PATH.
+          QT_ROOT="${{ github.workspace }}/qt/${{ env.QT_VERSION }}/msvc2022_64"
+          echo "=== Qt bin ==="
+          ls -1 "$QT_ROOT/bin"/Qt6Core.dll "$QT_ROOT/bin"/Qt6Gui.dll "$QT_ROOT/bin"/Qt6Xml.dll
+          echo "=== Qt platform plugin ==="
+          ls -1 "$QT_ROOT/plugins/platforms"/qwindows.dll
+          cp "$QT_ROOT/bin"/Qt6Core.dll "$QT_ROOT/bin"/Qt6Gui.dll "$QT_ROOT/bin"/Qt6Xml.dll build-gh/Release/
+          mkdir -p build-gh/Release/plugins/platforms
+          cp "$QT_ROOT/plugins/platforms/qwindows.dll" build-gh/Release/plugins/platforms/
+          # The carve links vcpkg deps by name (link_directories), so their
+          # runtime DLLs are not copied by CMake; the exe needs them beside it
+          # or the Windows loader aborts with bare exit code 127.
+          VCPKG_BIN="${{ env.VCPKG_ROOT }}/installed/x64-windows/bin"
+          echo "=== vcpkg bin ==="
+          ls -1 "$VCPKG_BIN"/*.dll
+          cp "$VCPKG_BIN"/*.dll build-gh/Release/
+          echo "=== staged tool dir ==="
+          ls -1 build-gh/Release
+          export QT_DEBUG_PLUGINS=1
+          # Capture the exit code without a bare substitution: under `set -e` a
+          # failing `out=$(cmd)` aborts before `ex=$?`, discarding both the code
+          # and the output, which is how a red smoke run came to report nothing
+          # (fix-smoke-fixture-scoping).
+          if out=$(./build-gh/Release/aurelex_smoke.exe "$RUNNER_TEMP/cfg" "$RUNNER_TEMP/dic" smoke 2>&1); then
+            ex=0
+          else
+            ex=$?
+          fi
+          echo "SMOKE_EXE_EXIT=$ex"
+          echo "$out"
+          test "$ex" -eq 0 || { echo "SMOKE FAILED: exe exited $ex"; exit 1; }
+          printf '%s' "$out" | grep -q "gd_lookup(\"smoke\") -> [1-9]" \
+            || { echo "SMOKE FAILED: gd_lookup returned no HTML"; exit 1; }
+          # The folder now contains the StarDict fixture + a .dsl.dz + a nested/
+          # subfolder holding another .dsl; the scan must recurse and report 3
+          # dictionaries (stardict + dsl.dz + nested dsl).
+          printf '%s' "$out" | grep -q "gd_scan_dicts -> 3" \
+            || { echo "SMOKE FAILED: expected 3 dictionaries (stardict + dsl.dz + nested dsl)"; exit 1; }
+          # Re-scanning the same folder must not duplicate loaded dictionaries.
+          printf '%s' "$out" | grep -q "gd_scan_dicts(again) -> 0" \
+            || { echo "SMOKE FAILED: dedup on re-scan"; exit 1; }
+          # A re-scan reloads groups.json; it must NOT append a second copy of
+          # every group (that gave users duplicate same-named groups on every
+          # dictionary import, and the duplicate was undeletable).
+          printf '%s' "$out" | grep -q "GROUP_RESCAN=OK" \
+            || { echo "SMOKE FAILED: groups duplicated on re-scan"; exit 1; }
+          printf '%s' "$out" | grep -q "GROUP_ID_STABLE=OK" \
+            || { echo "SMOKE FAILED: group id/name not stable across a re-scan"; exit 1; }
+          # The reload must REPLACE the in-memory group set from the stored one,
+          # not merge into it. This is the gate that actually pins the append
+          # bug: GROUP_RESCAN alone still passes when the loader keeps the
+          # previous in-memory copy and collapses the repeat.
+          printf '%s' "$out" | grep -q "GROUP_RELOAD_SOURCE=OK" \
+            || { echo "SMOKE FAILED: re-scan did not take the stored group set as the source of truth"; exit 1; }
+          # Re-importing an updated dictionary (same path -> same id) must reload
+          # it in-session: the scan reports it, the new content resolves, and
+          # prefix search still works. Without the reload the scan deduped the new
+          # object away while the backend had rewritten the index under the live
+          # one, wedging gd_suggest for its full timeout on device.
+          printf '%s' "$out" | grep -q "REIMPORT_RELOAD=OK" \
+            || { echo "SMOKE FAILED: changed dictionary not reloaded on re-scan"; exit 1; }
+          printf '%s' "$out" | grep -q "REIMPORT_CONTENT=OK" \
+            || { echo "SMOKE FAILED: re-imported content did not take effect"; exit 1; }
+          # StarDict cross-reference links (stardict-bword-link-navigation).
+          # The fixture's "clot" entry cross-references "blood" with the bword:
+          # scheme, which the engine must rewrite into one the app resolves.
+          # Without a fixture entry carrying such a link these would pass
+          # vacuously, which is why make-smoke-stardict.py includes one.
+          printf '%s' "$out" | grep -q "STARDICT_LINK_NO_BWORD=OK" \
+            || { echo "SMOKE FAILED: unhandled bword: link reached the article"; exit 1; }
+          printf '%s' "$out" | grep -q "STARDICT_LINK_REWRITTEN=OK" \
+            || { echo "SMOKE FAILED: StarDict cross-reference was not rewritten to a resolvable link"; exit 1; }
+          # Scan-failure reporting (gd_scan_failures): a broken non-ASCII source
+          # is recorded and returned intact — the import-results banner's data.
+          printf '%s' "$out" | grep -q "SCAN_FAILURES=OK" \
+            || { echo "SMOKE FAILED: scan failures were not reported intact"; exit 1; }
+          # --- MDict (.mdx) -----------------------------------------------
+          # A separate folder so the fixture's headwords do not collide with
+          # the StarDict fixture's. This is the gate for the MDX index build:
+          # without an MDX fixture here, a build that hangs or produces no
+          # entries (fix-iconv-nonprogress-loop) reached the device unnoticed.
+          #
+          # The exit-code capture must NOT be a bare `out=$(cmd)` followed by
+          # `ex=$?`: GitHub runs bash with `-e`, which aborts the step at the
+          # substitution before `ex=` is reached. That swallowed both the code
+          # and the output, so this run failed silently as a bare exit 1 with no
+          # SMOKE FAILED line (fix-smoke-fixture-scoping).
+          if mdxout=$(./build-gh/Release/aurelex_smoke.exe "$RUNNER_TEMP/cfg-mdx" "$RUNNER_TEMP/mdx" smoke 2>&1); then
+            mdxex=0
+          else
+            mdxex=$?
+          fi
+          echo "MDX_SMOKE_EXE_EXIT=$mdxex"
+          echo "$mdxout"
+          test "$mdxex" -eq 0 || { echo "SMOKE FAILED: MDX run exited $mdxex"; exit 1; }
+          printf '%s' "$mdxout" | grep -q "gd_scan_dicts -> 1" \
+            || { echo "SMOKE FAILED: MDX fixture did not load"; exit 1; }
+          # The article must actually resolve -- loading with an empty index
+          # (every headword offset wrong) is the failure this catches.
+          printf '%s' "$mdxout" | grep -q 'gd_lookup("smoke") -> [1-9]' \
+            || { echo "SMOKE FAILED: MDX fixture built an index with no usable entries"; exit 1; }
+          printf '%s' "$mdxout" | grep -q "MARKERS: gdarticlebody=yes" \
+            || { echo "SMOKE FAILED: MDX article body not rendered"; exit 1; }
+          # This folder holds ONLY the MDX fixture, so the format-specific blocks
+          # must report SKIP -- and that skip is asserted, not merely tolerated.
+          # A skip that is only allowed would let a folder missing every fixture
+          # pass vacuously, which is the failure mode this whole change is about.
+          printf '%s' "$mdxout" | grep -q "^FIXTURES: mdx$" \
+            || { echo "SMOKE FAILED: MDX run did not report an mdx-only inventory"; exit 1; }
+          for skip in OPT_ZONE OPT_NO_ZONE STARDICT_LINK_NO_BWORD \
+                      STARDICT_LINK_REWRITTEN FTS_INDEX RESOURCE_ON_MAIN_THREAD \
+                      RESOURCE_ON_WORKER_THREAD REIMPORT_RELOAD REIMPORT_CONTENT \
+                      REIMPORT_SUGGEST REMOVE_DICT REMOVE_READD; do
+            printf '%s' "$mdxout" | grep -q "^${skip}=SKIP" \
+              || { echo "SMOKE FAILED: ${skip} should be SKIP in an MDX-only folder"; exit 1; }
+          done
+          # The format-agnostic gates must still run here. Without this the MDX
+          # folder would be gated on nothing, since every format block skips.
+          for gate in "INDEX_PLACEMENT=OK" "MARKERS: gdarticlebody=yes" "SCAN_FAILURES=OK"; do
+            printf '%s' "$mdxout" | grep -q "$gate" \
+              || { echo "SMOKE FAILED: MDX run did not enforce $gate"; exit 1; }
+          done
+          # Dictionary identity is name + content, never location
+          # (resolve-duplicate-dictionaries). The MDX fixture is self-contained,
+          # so the tool's copy-to-a-second-path check runs here: the two identity
+          # records compare equal, and a changed copy does not.
+          printf '%s' "$mdxout" | grep -q "DICT_IDENTITY_SAME=OK" \
+            || { echo "SMOKE FAILED: identity is not location-independent"; exit 1; }
+          printf '%s' "$mdxout" | grep -q "DICT_IDENTITY_DIFF=OK" \
+            || { echo "SMOKE FAILED: a differing copy compared equal"; exit 1; }
+          # ...and the tool must leave the fixture folder as it found it. This
+          # folder is scanned three times (here plus the blood/cafe headwords
+          # below), so a leaked dupcheck/ copy makes the NEXT invocation report
+          # a drifted same-named dictionary as an identity failure -- the tool's
+          # own cleanup reported as a product defect (fix-smoke-identity-cleanup-leak).
+          printf '%s' "$mdxout" | grep -q "DICT_IDENTITY_CLEANUP=OK" \
+            || { echo "SMOKE FAILED: the smoke tool did not restore the MDX fixture folder"; exit 1; }
+          # Every headword in the fixture must resolve, not just the first:
+          # a partial walk (one block, wrong sizes) still renders one article.
+          for w in blood cafe; do
+            if wout=$(./build-gh/Release/aurelex_smoke.exe "$RUNNER_TEMP/cfg-mdx-$w" "$RUNNER_TEMP/mdx" "$w" 2>&1); then
+              wex=0
+            else
+              wex=$?
+            fi
+            echo "MDX_HEADWORD_${w}_EXIT=$wex"
+            test "$wex" -eq 0 || { echo "SMOKE FAILED: MDX run for '$w' exited $wex"; echo "$wout"; exit 1; }
+            printf '%s' "$wout" | grep -q "MARKERS: gdarticlebody=yes" \
+              || { echo "SMOKE FAILED: MDX headword '$w' did not resolve"; echo "$wout"; exit 1; }
+          done
+          # The combined folder must NOT skip anything: every block's fixture is
+          # present there, so a skip means a fixture stopped being generated.
+          if printf '%s' "$out" | grep -q "=SKIP"; then
+            echo "SMOKE FAILED: a block skipped in the combined folder, where every fixture is present:"
+            printf '%s' "$out" | grep "=SKIP"
+            exit 1
+          fi
+          printf '%s' "$out" | grep -q "REIMPORT_SUGGEST=OK" \
+            || { echo "SMOKE FAILED: prefix search broken after re-import"; exit 1; }
+          # Removing a dictionary drops it (count shrinks, its headword stops
+          # resolving) and a re-scan re-adds it.
+          printf '%s' "$out" | grep -q "REMOVE_DICT=OK" \
+            || { echo "SMOKE FAILED: dictionary removal"; exit 1; }
+          printf '%s' "$out" | grep -q "REMOVE_READD=OK" \
+            || { echo "SMOKE FAILED: re-add after removal"; exit 1; }
+          # Full-text search must work end-to-end: index the StarDict fixture,
+          # search a term that lives in an article BODY ("mdx"), get the
+          # article's headword ("smoke") back.
+          printf '%s' "$out" | grep -q "FTS_BODY=OK" \
+            || { echo "SMOKE FAILED: full-text search assertion"; exit 1; }
+          # Wildcard mode must expand multi-term prefixes (pins patch 0003).
+          printf '%s' "$out" | grep -q "FTS_WILD=OK" \
+            || { echo "SMOKE FAILED: full-text wildcard assertion"; exit 1; }
+          # fts-indexing-performance: the sliced-build boundary contract. After a
+          # completed build the dictionary must report idle (build_state 0) and a
+          # cancel with nothing in flight must be a harmless no-op.
+          printf '%s' "$out" | grep -q "FTS_BUILD_STATE=OK" \
+            || { echo "SMOKE FAILED: fts build-state/cancel contract"; exit 1; }
+          # DSL optional/hidden-zone markup must survive: the article's expander
+          # markup is what the app's article-controls script binds to, so an
+          # upstream bump that stops emitting it would ship a dead control.
+          printf '%s' "$out" | grep -q "OPT_ZONE=OK OPT_EXPANDER=OK" \
+            || { echo "SMOKE FAILED: DSL optional-parts expander markup missing"; exit 1; }
+          # ...and the header must NOT carry engine's always-expand override,
+          # which shows the optional text and hides the expander (the markup
+          # above would still match, so this gate is what catches that state).
+          printf '%s' "$out" | grep -q "OPT_OVERRIDE=OK" \
+            || { echo "SMOKE FAILED: alwaysExpandOptionalParts override present in header"; exit 1; }
+          printf '%s' "$out" | grep -q "OPT_NO_ZONE=OK" \
+            || { echo "SMOKE FAILED: expander emitted for an article with no hidden zone"; exit 1; }
+          # Every dictionary's index must land inside the supplied index dir, not
+          # beside it as `index<md5>` (fix-index-directory-path-separator).
+          printf '%s' "$out" | grep -q "INDEX_PLACEMENT=OK" \
+            || { echo "SMOKE FAILED: dictionary index written outside the index directory"; exit 1; }
+          # Identity is name + content, never location (resolve-duplicate-dictionaries).
+          printf '%s' "$out" | grep -q "DICT_IDENTITY_SAME=OK" \
+            || { echo "SMOKE FAILED: identity is not location-independent"; exit 1; }
+          printf '%s' "$out" | grep -q "DICT_IDENTITY_DIFF=OK" \
+            || { echo "SMOKE FAILED: a differing copy compared equal"; exit 1; }
+          # The tool must also restore this folder. Nothing downstream re-reads
+          # $RUNNER_TEMP/dic, so a leak here is invisible to every other gate --
+          # which is exactly why the DSL fixture's copy leaked unnoticed until
+          # the MDX folder, scanned three times, turned it into a red build.
+          printf '%s' "$out" | grep -q "DICT_IDENTITY_CLEANUP=OK" \
+            || { echo "SMOKE FAILED: the smoke tool did not restore the combined fixture folder"; exit 1; }
+          echo "SMOKE OK"

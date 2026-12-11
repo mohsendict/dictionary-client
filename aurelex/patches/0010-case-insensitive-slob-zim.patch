@@ -1,0 +1,33 @@
+diff --git a/src/dict/slob.cc b/src/dict/slob.cc
+index bb618702..59a5e6c9 100644
+--- a/src/dict/slob.cc
++++ b/src/dict/slob.cc
+@@ -1257,7 +1257,7 @@ vector< sptr< Dictionary::Class > > makeDictionaries( const vector< string > & f
+     // scanning
+ 
+     QString firstName = QDir::fromNativeSeparators( fileName.c_str() );
+-    if ( !firstName.endsWith( ".slob" ) ) {
++    if ( !firstName.endsWith( ".slob", Qt::CaseInsensitive ) ) {
+       continue;
+     }
+ 
+diff --git a/src/dict/zim.cc b/src/dict/zim.cc
+index efc83c0c..dd85b1f8 100644
+--- a/src/dict/zim.cc
++++ b/src/dict/zim.cc
+@@ -780,13 +780,13 @@ vector< sptr< Dictionary::Class > > makeDictionaries( const vector< string > & f
+     // scanning
+ 
+     QString firstName = QDir::fromNativeSeparators( fileName.c_str() );
+-    if ( !firstName.endsWith( ".zim" ) && !firstName.endsWith( ".zimaa" ) ) {
++    if ( !firstName.endsWith( ".zim", Qt::CaseInsensitive ) && !firstName.endsWith( ".zimaa", Qt::CaseInsensitive ) ) {
+       continue;
+     }
+ 
+     // Got the file -- check if we need to rebuid the index
+     //fileName  is logical.
+-    if ( firstName.endsWith( ".zimaa" ) ) {
++    if ( firstName.endsWith( ".zimaa", Qt::CaseInsensitive ) ) {
+       //remove aa
+       firstName.chop( 2 );
+     }

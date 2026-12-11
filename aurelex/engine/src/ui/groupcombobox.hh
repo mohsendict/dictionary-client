@@ -1,0 +1,57 @@
+/* This file is (c) 2008-2012 Konstantin Isakov <ikm@goldendict.org>
+ * Part of GoldenDict. Licensed under GPLv3 or later, see the LICENSE file */
+
+#pragma once
+
+#include <QComboBox>
+#include <QAction>
+#include <QList>
+#include "instances.hh"
+
+/// This is a combo box which is for choosing the dictionary group
+class GroupComboBox: public QComboBox
+{
+  Q_OBJECT
+
+public:
+
+  GroupComboBox( QWidget * parent );
+
+  /// Fills combo-box with the given groups
+  void fill( const Instances::Groups & );
+
+  /// Chooses the given group in the combobox. If there's no such group,
+  /// does nothing.
+  void setCurrentGroup( unsigned id );
+
+
+  /// Returns current group.
+  unsigned getCurrentGroup() const;
+
+  /// Return actions which should be accessible from FTS and Headwords dialogs
+  QList< QAction * > getExternActions();
+
+protected:
+
+  /// We handle shortcut events here.
+  virtual bool event( QEvent * event ) override;
+  virtual void paintEvent( QPaintEvent * ) override;
+  virtual QSize sizeHint() const override;
+
+  virtual QSize minimumSizeHint() const override
+  {
+    return sizeHint();
+  }
+
+private slots:
+
+  void popupGroups();
+  void selectNextGroup();
+  void selectPreviousGroup();
+
+private:
+
+  QAction popupAction;
+  QAction selectNextAction, selectPreviousAction;
+  QMap< int, int > shortcuts;
+};

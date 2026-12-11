@@ -1,0 +1,6 @@
+add_subdirectory(minizip)
+add_subdirectory(common)
+add_subdirectory(lingvo)
+if(ENABLE_DUDEN)
+    add_subdirectory(duden)
+endif()

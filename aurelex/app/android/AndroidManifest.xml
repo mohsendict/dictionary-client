@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.aurelex.pocket.dictionary"
+    android:installLocation="auto"
+    android:versionCode="12"
+    android:versionName="0.0.12">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Bulk FTS indexing (bulk-fts-indexing): lets the IndexingService run
+         as a foreground service so a long index build survives the app being
+         backgrounded. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Dictionary Client: optional user-picked storage folder for dictionaries
+         and indexes (the engine needs real file paths, so SAF alone is not enough). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Package visibility for the TextToSpeech fallback (API 30+). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <!-- Dictionary Client 0.0.6: OCR camera (optional; photos work without). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:name="org.aurelex.pocket.dictionary.DcApplication"
+        android:hardwareAccelerated="true"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="true"
+        android:requestLegacyExternalStorage="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <!-- The theme is what makes the launch starting window ours to paint: with
+             "minimal" style extraction and no android:theme, the platform default
+             (white) is used in every theme (system-splash-theme, design D1). -->
+        <!-- Dictionary Client: Qt-free launcher + start-up crash report screen. -->
+        <activity
+            android:name="org.aurelex.pocket.dictionary.LauncherActivity"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Dictionary Client 0.0.6: OCR (camera / photo, tap a word to look it up). -->
+        <activity
+            android:name="org.aurelex.pocket.dictionary.OcrActivity"
+            android:label="Read text"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false" />
+        <!-- Dictionary Client: crash log screen, reachable only from the app's
+             menu (Preferences > Crash log); own process so it opens even when
+             the main process is in trouble. Not a launcher entry. -->
+        <activity
+            android:name="org.aurelex.pocket.dictionary.CrashLogActivity"
+            android:label="Crash log"
+            android:process=":diag"
+            android:taskAffinity="com.mohsen.dictionaryclient.diag"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:exported="false" />
+        <activity
+            android:name=".AurelexActivity"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density|colorMode|touchscreen|fontWeightAdjustment|grammaticalGender"
+            android:enableOnBackInvokedCallback="false"
+            android:label="@string/app_name"
+            android:launchMode="singleInstance"
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.Aurelex"
+            android:exported="true">
+            <!-- "Look up in Dictionary Client" from other apps' share sheets -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Explicit lookup intent, e.g. aurelex://lookup?word=<word> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="dictclient" android:host="lookup" />
+            </intent-filter>
+            <!-- Selection-toolbar lookup: "Look up in Dictionary Client" on selected text -->
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <meta-data android:name="android.app.lib_name" android:value="aurelex" />
+            <meta-data android:name="android.app.extract_android_style" android:value="minimal" />
+        </activity>
+
+        <!-- QS tile: clipboard lookup funnel -->
+        <service
+            android:name=".AurelexTileService"
+            android:label="@string/tile_label"
+            android:icon="@drawable/ic_tile_lookup"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Bulk FTS indexing foreground service (bulk-fts-indexing): keeps the
+             process foreground with an "Indexing..." notification while the
+             automatic bulk index build runs, so long builds survive the app
+             being backgrounded. Started/stopped by AurelexActivity. -->
+        <service
+            android:name=".IndexingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Dictionary-staging foreground service (folder-scoped-storage):
+             copies a newly picked folder into app-private storage with a
+             "Preparing dictionaries..." notification, so a large copy is not
+             killed when the app is backgrounded. Started by AurelexActivity,
+             stops itself when the copy + source registration complete. -->
+        <service
+            android:name=".StagingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Remote-catalog download foreground service: streams dictionary
+             archives from the curated HTTPS catalog into app-private storage
+             with a progress notification, so a multi-hundred-MB transfer
+             survives the app being backgrounded. Writes its progress to
+             shared_prefs/download.xml for the C++ poller and stops itself when
+             the batch reaches a terminal outcome. -->
+        <service
+            android:name=".DictionaryDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

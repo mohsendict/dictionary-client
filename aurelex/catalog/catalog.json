@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-10-27",
+  "entries": [
+    {
+      "id": "kaikki-en",
+      "name": "Aurelex Kaikki English",
+      "names": {
+        "ru": "Aurelex Kaikki английский",
+        "ja": "Aurelex Kaikki 英語解説辞典"
+      },
+      "langFrom": "en",
+      "langTo": "en",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_en-en.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_en-en.dsl.dz",
+          "sizeBytes": 70005395,
+          "sha256": "e47f3c5baaafa497bbc07c81b1b05cb5f9bd6187431eb75a1a4601e586eb0940"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_en-en.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_en-en.dsl.files.zip",
+          "sizeBytes": 1697784932,
+          "sha256": "aba3b46278afc1d6bfa6219a4f4d6d730eb448b36af1355752d7cb4e956ebcbb"
+        }
+      ]
+    },
+    {
+      "id": "kaikki-ja",
+      "name": "Aurelex Kaikki Japanese",
+      "names": {
+        "ru": "Aurelex Kaikki японский",
+        "ja": "Aurelex Kaikki 日本語解説辞典"
+      },
+      "langFrom": "ja",
+      "langTo": "ja",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_ja-ja.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_ja-ja.dsl.dz",
+          "sizeBytes": 8414829,
+          "sha256": "a460337d4e64c6e9411fe65f1f060ed6c61c05cf2c4a92f6967de0ec365a026f"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_ja-ja.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_ja-ja.dsl.files.zip",
+          "sizeBytes": 1516175,
+          "sha256": "060fbec5df35ad8e833a6a87802cc05f5b223e37d7031050ca0e5775ef783025"
+        }
+      ]
+    },
+    {
+      "id": "kaikki-ru",
+      "name": "Aurelex Kaikki Russian",
+      "names": {
+        "ru": "Aurelex Kaikki русский",
+        "ja": "Aurelex Kaikki ロシア語解説辞典"
+      },
+      "langFrom": "ru",
+      "langTo": "ru",
+      "attribution": "Wiktionary contributors, CC BY-SA 4.0 (via kaikki.org)",
+      "license": "CC-BY-SA-4.0",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_kaikki_ru-ru.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_ru-ru.dsl.dz",
+          "sizeBytes": 48315584,
+          "sha256": "3beb227034b8bd19b2d9d9c3936d3ada3790e8b0b29d295fe383be105dacf6c4"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_kaikki_ru-ru.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_kaikki_ru-ru.dsl.files.zip",
+          "sizeBytes": 347430462,
+          "sha256": "46330ce90f64154667f9184c5d3c07fb097d5e7b8dec67c7995bfc8b81b26659"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-en-ru",
+      "name": "Aurelex Tatoeba En → Ru",
+      "names": {
+        "ru": "Aurelex Tatoeba англ → рус"
+      },
+      "langFrom": "en",
+      "langTo": "ru",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_en-ru.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_en-ru.dsl.dz",
+          "sizeBytes": 5401079,
+          "sha256": "0debb8500deb7b7ce2bb656c1a9316354156b16ab1bc63d211f470ef2b2578ed"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ru-en",
+      "name": "Aurelex Tatoeba Ru → En",
+      "names": {
+        "ru": "Aurelex Tatoeba рус → англ"
+      },
+      "langFrom": "ru",
+      "langTo": "en",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ru-en.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_ru-en.dsl.dz",
+          "sizeBytes": 3676476,
+          "sha256": "97167e50640cfab7695980bad24a5c87c412d59518eaff3bd267901f28b99bbd"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-en-ru",
+      "name": "Aurelex WordNet En → Ru",
+      "names": {
+        "ru": "Aurelex WordNet англ → рус"
+      },
+      "langFrom": "en",
+      "langTo": "ru",
+      "attribution": "Princeton WordNet, RuWordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_en-ru.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_en-ru.dsl.dz",
+          "sizeBytes": 5033059,
+          "sha256": "c205d94f67a90624e56326ea0f0102402ffd550ad2d68e03bf78eeafe54767c8"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_en-ru.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_en-ru.dsl.files.zip",
+          "sizeBytes": 452521070,
+          "sha256": "9dd6244dccade0a334746179af27fdb1fd1fbf48a2a8fb957af442c1a50a338a"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ru-en",
+      "name": "Aurelex WordNet Ru → En",
+      "names": {
+        "ru": "Aurelex WordNet рус → англ"
+      },
+      "langFrom": "ru",
+      "langTo": "en",
+      "attribution": "Princeton WordNet, RuWordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ru-en.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ru-en.dsl.dz",
+          "sizeBytes": 4036357,
+          "sha256": "f72b1c0ce2c776bd5533e9a0ac25f87a676f9e207902ac8c90fbc1ad399e493a"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ru-en.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ru-en.dsl.files.zip",
+          "sizeBytes": 199168085,
+          "sha256": "0f7b50b57e92122a9692964af49d8b87b0129449fd49fd348604f5d3159f0065"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-en-ja",
+      "name": "Aurelex Tatoeba En → Ja",
+      "names": {
+        "ru": "Aurelex Tatoeba англ → яп",
+        "ja": "Aurelex Tatoeba 英日"
+      },
+      "langFrom": "en",
+      "langTo": "ja",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_en-ja.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_en-ja.dsl.dz",
+          "sizeBytes": 4425204,
+          "sha256": "8d746c61b3cf0087e21b6c91f491967fc6cb9df30d1d4e67043cdb92f87ce8e7"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ja-en",
+      "name": "Aurelex Tatoeba Ja → En",
+      "names": {
+        "ru": "Aurelex Tatoeba яп → англ",
+        "ja": "Aurelex Tatoeba 日英"
+      },
+      "langFrom": "ja",
+      "langTo": "en",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ja-en.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_ja-en.dsl.dz",
+          "sizeBytes": 4145633,
+          "sha256": "ad2c46ec3452f256f6d40ffc1c635d97139cddc460e969e41a51cf37028d11ff"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ja-ru",
+      "name": "Aurelex Tatoeba Ja → Ru",
+      "names": {
+        "ru": "Aurelex Tatoeba яп → рус",
+        "ja": "Aurelex Tatoeba 日露"
+      },
+      "langFrom": "ja",
+      "langTo": "ru",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ja-ru.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_ja-ru.dsl.dz",
+          "sizeBytes": 1557698,
+          "sha256": "770e11fd698f3e5be896c948075637f8e6145eecaad55cfe12cc42cac0ec42e6"
+        }
+      ]
+    },
+    {
+      "id": "tatoeba-ru-ja",
+      "name": "Aurelex Tatoeba Ru → Ja",
+      "names": {
+        "ru": "Aurelex Tatoeba рус → яп",
+        "ja": "Aurelex Tatoeba 露日"
+      },
+      "langFrom": "ru",
+      "langTo": "ja",
+      "attribution": "Tatoeba contributors, CC BY 2.0 FR",
+      "license": "CC-BY-2.0-FR",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_tatoeba_ru-ja.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_tatoeba_ru-ja.dsl.dz",
+          "sizeBytes": 970522,
+          "sha256": "0e4912d1570e9eb4e2113e2fbaafe68a40fe0122dec54576e90ca56184154f54"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-en-ja",
+      "name": "Aurelex WordNet En → Ja",
+      "names": {
+        "ru": "Aurelex WordNet англ → яп",
+        "ja": "Aurelex WordNet 英和"
+      },
+      "langFrom": "en",
+      "langTo": "ja",
+      "attribution": "Princeton WordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Free to use with attribution",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_en-ja.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_en-ja.dsl.dz",
+          "sizeBytes": 10026361,
+          "sha256": "f74a9377feac658f8afe8710a8c0936007d15e8d40663f2343deb05490070de2"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_en-ja.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_en-ja.dsl.files.zip",
+          "sizeBytes": 649066840,
+          "sha256": "09e67aad7557734881da4e23d658e10f9d9d281358168d47305df7442c92840b"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ja-en",
+      "name": "Aurelex WordNet Ja → En",
+      "names": {
+        "ru": "Aurelex WordNet яп → англ",
+        "ja": "Aurelex WordNet 和英"
+      },
+      "langFrom": "ja",
+      "langTo": "en",
+      "attribution": "Princeton WordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Free to use with attribution",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ja-en.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ja-en.dsl.dz",
+          "sizeBytes": 8483334,
+          "sha256": "3de652b7e7a66072396446a51bb8ca7a6cdb1e590428f8090ef414e46a20abe7"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ja-en.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ja-en.dsl.files.zip",
+          "sizeBytes": 1146197,
+          "sha256": "bd315a06ab3db396178304d3484d1332c921ff26ebcd45eaabc3b4f37773100c"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ja-ru",
+      "name": "Aurelex WordNet Ja → Ru",
+      "names": {
+        "ru": "Aurelex WordNet яп → рус",
+        "ja": "Aurelex WordNet 和露"
+      },
+      "langFrom": "ja",
+      "langTo": "ru",
+      "attribution": "Princeton WordNet, RuWordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ja-ru.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ja-ru.dsl.dz",
+          "sizeBytes": 4949080,
+          "sha256": "1879f453935f2a3eb6de0b194527b9478b267d57393113546fe0efb1f2b7ae0a"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ja-ru.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ja-ru.dsl.files.zip",
+          "sizeBytes": 798363,
+          "sha256": "292df03f22a5b71336703eb0e56c29aa59cd886e7e84ee42123cd3791b7da40c"
+        }
+      ]
+    },
+    {
+      "id": "wordnet-ru-ja",
+      "name": "Aurelex WordNet Ru → Ja",
+      "names": {
+        "ru": "Aurelex WordNet рус → яп",
+        "ja": "Aurelex WordNet 露和"
+      },
+      "langFrom": "ru",
+      "langTo": "ja",
+      "attribution": "Princeton WordNet, RuWordNet, Japanese WordNet, Tatoeba (CC BY 2.0 FR), Wiktionary audio (CC BY-SA 4.0)",
+      "license": "Non-commercial use and distribution only",
+      "files": [
+        {
+          "role": "dictionary",
+          "required": true,
+          "name": "au_wordnet_ru-ja.dsl.dz",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ru-ja.dsl.dz",
+          "sizeBytes": 3088520,
+          "sha256": "7133db29599ca773b8e01a35e934a09de0d33f5a357e3797d6387a2bc247d2fb"
+        },
+        {
+          "role": "resources",
+          "required": false,
+          "name": "au_wordnet_ru-ja.dsl.files.zip",
+          "url": "https://github.com/rg-software/aurelex/releases/download/catalog-data/au_wordnet_ru-ja.dsl.files.zip",
+          "sizeBytes": 168494001,
+          "sha256": "e934ce4e30e6612cdd7713a07e8422e980d2b4719d2e519c1870e23317d8834d"
+        }
+      ]
+    }
+  ]
+}
