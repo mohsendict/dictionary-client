@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dictionary Client 0.0.13: backup + device-transfer rules on Android 12+
+     (API 31+). Same set as backup_rules.xml: history, favorites, groups and
+     settings only; indexes, OCR packs, caches and bundled data are excluded. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="data/history.json" />
+        <include domain="file" path="data/favorites.json" />
+        <include domain="file" path="data/groups.json" />
+        <include domain="file" path="data/settings.json" />
+        <include domain="file" path="data/ui.ini" />
+        <include domain="sharedpref" path="ocr.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="data/history.json" />
+        <include domain="file" path="data/favorites.json" />
+        <include domain="file" path="data/groups.json" />
+        <include domain="file" path="data/settings.json" />
+        <include domain="file" path="data/ui.ini" />
+        <include domain="sharedpref" path="ocr.xml" />
+    </device-transfer>
+</data-extraction-rules>

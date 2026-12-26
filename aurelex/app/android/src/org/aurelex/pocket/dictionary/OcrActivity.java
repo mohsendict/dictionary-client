@@ -62,7 +62,6 @@ public class OcrActivity extends ComponentActivity {
     private static final int REQ_PICK = 7102;
     private static final String[] LANGS = { "eng", "deu", "ita", "fra", "fas" };
     private static final String[] LANG_LABELS = { "EN", "DE", "IT", "FR", "FA" };
-    private static final String PACK_URL = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/";
 
     private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
     private final Handler mUi = new Handler(Looper.getMainLooper());
@@ -372,38 +371,15 @@ public class OcrActivity extends ComponentActivity {
             final File f = new File(mTessdata, l + ".traineddata");
             if (f.exists() && f.length() > 1000) continue;
             status("Downloading " + l + " language pack…");
-            final File tmp = new File(mTessdata, l + ".traineddata.part");
             try {
-                HttpURLConnection c = null;
-                String url = PACK_URL + l + ".traineddata";
-                for (int hop = 0; hop < 5; hop++) {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setInstanceFollowRedirects(false);
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(30000);
-                    final int code = c.getResponseCode();
-                    if (code >= 300 && code < 400) {
-                        url = c.getHeaderField("Location");
-                        c.disconnect();
-                        continue;
-                    }
-                    if (code != 200) throw new java.io.IOException("HTTP " + code);
-                    break;
-                }
-                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
-                    final byte[] b = new byte[65536];
-                    int n;
-                    long got = 0;
-                    final long total = c.getContentLengthLong();
-                    while ((n = in.read(b)) > 0) {
-                        out.write(b, 0, n);
-                        got += n;
+                // 0.0.13: shared pinned-commit download with size + SHA-256 check.
+                OcrPacks.download(mTessdata, l, new OcrPacks.Progress() {
+                    @Override public void onBytes(long got, long total) {
                         if (total > 0) status("Downloading " + l + " language pack… " + (got * 100 / total) + "%");
                     }
-                }
-                if (!tmp.renameTo(f)) throw new java.io.IOException("cannot save " + f);
+                    @Override public boolean cancelled() { return false; }
+                });
             } catch (Exception e) {
-                tmp.delete();
                 status("Could not download the " + l + " language pack (" + e.getMessage() + "). "
                         + "Connect to the internet, or copy " + l + ".traineddata into " + mTessdata.getAbsolutePath());
                 return false;

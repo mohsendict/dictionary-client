@@ -150,9 +150,9 @@ SHALL/MUST language) — follow the instructions output before writing any artif
   needs an app-side fill/label pair, not a theme setting).
 - **Localization:** English is the source language. If user-visible English text changes in Qt
   sources (`qsTr`/`tr` arguments) or in `app/android/res/values/strings.xml`, the other shipped
-  languages (RU, JA) MUST be updated in the same change: run
+  languages (JA) MUST be updated in the same change: run
   `scripts/update-translations.ps1`, translate the new catalog entries in `app/i18n/*.ts`, mirror
-  the change in `values-ru/` + `values-ja/`, and recommit the compiled `app/i18n/*.qm`. Qt catalog
+  the change in `values-ja/` (Russian UI removed in 0.0.13), and recommit the compiled `app/i18n/*.qm`. Qt catalog
   entries are source-keyed: never edit `<source>` inside a `.ts` (edit the code, then re-extract),
   and changing English retires the old key so its translation must be re-entered per catalog. A
   new language also needs its `resConfigs` entry in `app/build.ps1` or aapt2 strips its

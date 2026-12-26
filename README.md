@@ -13,7 +13,7 @@ An offline dictionary app for Android, built on [Aurelex](https://github.com/rg-
 The app is not on Google Play. Download the APK from the release page, open it on your phone and allow installs from unknown sources when Android asks. Or over `adb`:
 
 ```bash
-adb install DictionaryClient-0.0.12-arm64-v8a-release.apk
+adb install DictionaryClient-0.0.13-arm64-v8a-release.apk
 ```
 
 Every release is signed with the same key (certificate CN=Dictionary Client), so new versions install over old ones and keep your dictionaries and settings. Each release lists the APK's SHA-256.
@@ -25,10 +25,13 @@ Every release is signed with the same key (certificate CN=Dictionary Client), so
 - **Hunspell** morphology, so inflected words (e.g. "worlds") find their headword
 - **Pronunciation speaker:** plays the dictionary's own audio first, then falls back to the phone's text-to-speech in the right language
 - **OCR camera lookup** (Tesseract), with an *OCR languages* page in Manage dictionaries to download or remove English, German, Italian, French and Persian language packs
-- **Dictionary groups**, history, jump-to section list
+- **Dictionary groups**, history, favorites, jump-to section list
+- **Export favorites and history** (menu) to a CSV file you save anywhere: UTF-8, ready for Anki (word in the first column) or a spreadsheet; Persian and other scripts are kept intact
 - **Storage choice:** keep dictionary indexes on internal storage or an SD card
 - Dictionaries are never deleted by the app; removing one only switches it off
 - Light and dark themes (in Settings)
+- Interface in English (Japanese also available); Russian dictionaries work as before
+- Android Auto Backup keeps only your history, favorites, groups and settings (not indexes or OCR packs)
 
 ## Building from source
 
@@ -36,7 +39,7 @@ See [README-BUILD.txt](README-BUILD.txt). In short: Qt 6.9.3 for Android, Androi
 
 ```bash
 cd aurelex
-AURELEX_VERSION_NAME=0.0.12 AURELEX_VERSION_CODE=12 \
+AURELEX_VERSION_NAME=0.0.13 AURELEX_VERSION_CODE=13 \
   pwsh -NoProfile -File app/build.ps1 -Configuration Release
 ```
 

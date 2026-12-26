@@ -1607,6 +1607,16 @@ void DslResourceRequest::run()
   auto fp = Utils::Fs::findFirstExistingFile(
     { n, dict.getResourceDir1() + resourceName, dict.getResourceDir2() + resourceName } );
   qDebug( "found dsl resource name is %s", fp.c_str() );
+  // 0.0.13: a resource read from disk must stay inside the dictionary's folder
+  // or its .files resource dirs (canonical paths). Otherwise fall through to
+  // the resource zip / .lsa lookup, which never touches the filesystem by name.
+  if ( !fp.empty()
+       && !Utils::Fs::isInsideAnyRoot(
+         fp,
+         { dict.getContainingFolder().toStdString(), dict.getResourceDir1(), dict.getResourceDir2() } ) ) {
+    qWarning() << "DSL: resource outside dictionary folder refused:" << QString::fromStdString( resourceName );
+    fp.clear();
+  }
   try {
     QMutexLocker _( &dataMutex );
 

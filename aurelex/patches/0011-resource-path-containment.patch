@@ -1,0 +1,118 @@
+--- a/src/common/utils.hh
++++ b/src/common/utils.hh
+@@ -486,6 +486,36 @@
+   return {};
+ }
+ 
++/// Dictionary Client 0.0.13: resource path containment.
++/// True when `path` exists and its canonical (symlink-resolved) form lies
++/// inside one of `roots` (each canonicalized too; empty or missing roots are
++/// skipped). Comparing canonical paths on both sides keeps a symlinked
++/// dictionary folder working while '..' or a symlink inside a resource tree
++/// that points outside it is refused.
++inline bool isInsideAnyRoot( const std::string & path, std::initializer_list< std::string > roots )
++{
++  const QString canon = QFileInfo( QString::fromStdString( path ) ).canonicalFilePath();
++  if ( canon.isEmpty() ) {
++    return false;
++  }
++  for ( const std::string & r : roots ) {
++    if ( r.empty() ) {
++      continue;
++    }
++    QString root = QFileInfo( QString::fromStdString( r ) ).canonicalFilePath();
++    if ( root.isEmpty() ) {
++      continue;
++    }
++    if ( !root.endsWith( QLatin1Char( '/' ) ) ) {
++      root += QLatin1Char( '/' );
++    }
++    if ( canon.startsWith( root ) ) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ inline bool anyExistingFile( std::initializer_list< std::string > filePaths )
+ {
+   for ( const std::string & filePath : filePaths ) {
+--- a/src/dict/dsl.cc
++++ b/src/dict/dsl.cc
+@@ -1607,6 +1607,16 @@
+   auto fp = Utils::Fs::findFirstExistingFile(
+     { n, dict.getResourceDir1() + resourceName, dict.getResourceDir2() + resourceName } );
+   qDebug( "found dsl resource name is %s", fp.c_str() );
++  // 0.0.13: a resource read from disk must stay inside the dictionary's folder
++  // or its .files resource dirs (canonical paths). Otherwise fall through to
++  // the resource zip / .lsa lookup, which never touches the filesystem by name.
++  if ( !fp.empty()
++       && !Utils::Fs::isInsideAnyRoot(
++         fp,
++         { dict.getContainingFolder().toStdString(), dict.getResourceDir1(), dict.getResourceDir2() } ) ) {
++    qWarning() << "DSL: resource outside dictionary folder refused:" << QString::fromStdString( resourceName );
++    fp.clear();
++  }
+   try {
+     QMutexLocker _( &dataMutex );
+ 
+--- a/src/dict/gls.cc
++++ b/src/dict/gls.cc
+@@ -16,6 +16,7 @@
+ #include "ftshelpers.hh"
+ #include "htmlescape.hh"
+ #include "filetype.hh"
++#include "utils.hh"
+ #include "tiff.hh"
+ #include "audiolink.hh"
+ #include <QString>
+@@ -1070,6 +1071,10 @@
+     try {
+       QMutexLocker _( &dataMutex );
+ 
++      // 0.0.13: refuse paths that resolve outside the dictionary folder.
++      if ( !Utils::Fs::isInsideAnyRoot( n, { dict.getContainingFolder().toStdString() } ) ) {
++        throw File::exCantOpen( n );
++      }
+       File::loadFromFile( n, data );
+     }
+     catch ( File::exCantOpen & ) {
+@@ -1078,6 +1083,12 @@
+       try {
+         QMutexLocker _( &dataMutex );
+ 
++        // 0.0.13: ...or outside its .files resource folder.
++        if ( !Utils::Fs::isInsideAnyRoot(
++               n,
++               { dict.getDictionaryFilenames()[ 0 ] + ".files", dict.getContainingFolder().toStdString() } ) ) {
++          throw File::exCantOpen( n );
++        }
+         File::loadFromFile( n, data );
+       }
+       catch ( File::exCantOpen & ) {
+--- a/src/dict/xdxf.cc
++++ b/src/dict/xdxf.cc
+@@ -944,6 +944,10 @@
+     try {
+       QMutexLocker _( &dataMutex );
+ 
++      // 0.0.13: refuse paths that resolve outside the dictionary folder.
++      if ( !Utils::Fs::isInsideAnyRoot( n, { dict.getContainingFolder().toStdString() } ) ) {
++        throw File::exCantOpen( n );
++      }
+       File::loadFromFile( n, data );
+     }
+     catch ( File::exCantOpen & ) {
+@@ -952,6 +956,12 @@
+       try {
+         QMutexLocker _( &dataMutex );
+ 
++        // 0.0.13: ...or outside its .files resource folder.
++        if ( !Utils::Fs::isInsideAnyRoot(
++               n,
++               { dict.getDictionaryFilenames()[ 0 ] + ".files", dict.getContainingFolder().toStdString() } ) ) {
++          throw File::exCantOpen( n );
++        }
+         File::loadFromFile( n, data );
+       }
+       catch ( File::exCantOpen & ) {

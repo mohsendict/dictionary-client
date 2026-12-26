@@ -16,6 +16,7 @@
 #include "ftshelpers.hh"
 #include "htmlescape.hh"
 #include "filetype.hh"
+#include "utils.hh"
 #include "tiff.hh"
 #include "audiolink.hh"
 #include <QString>
@@ -1070,6 +1071,10 @@ void GlsResourceRequest::run()
     try {
       QMutexLocker _( &dataMutex );
 
+      // 0.0.13: refuse paths that resolve outside the dictionary folder.
+      if ( !Utils::Fs::isInsideAnyRoot( n, { dict.getContainingFolder().toStdString() } ) ) {
+        throw File::exCantOpen( n );
+      }
       File::loadFromFile( n, data );
     }
     catch ( File::exCantOpen & ) {
@@ -1078,6 +1083,12 @@ void GlsResourceRequest::run()
       try {
         QMutexLocker _( &dataMutex );
 
+        // 0.0.13: ...or outside its .files resource folder.
+        if ( !Utils::Fs::isInsideAnyRoot(
+               n,
+               { dict.getDictionaryFilenames()[ 0 ] + ".files", dict.getContainingFolder().toStdString() } ) ) {
+          throw File::exCantOpen( n );
+        }
         File::loadFromFile( n, data );
       }
       catch ( File::exCantOpen & ) {

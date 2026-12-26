@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dictionary Client 0.0.13: Auto Backup on Android 9-11 (API <= 30).
+     Only the user's own small state is backed up: history, favorites, groups
+     and settings. Everything else (dictionary indexes, OCR language packs,
+     caches, bundled morphology data, crash logs) is left out because an
+     <include> list backs up nothing that is not listed. -->
+<full-backup-content>
+    <!-- history, favorites, groups, settings -->
+    <include domain="file" path="data/history.json" />
+    <include domain="file" path="data/favorites.json" />
+    <include domain="file" path="data/groups.json" />
+    <include domain="file" path="data/settings.json" />
+    <include domain="file" path="data/ui.ini" />
+    <include domain="sharedpref" path="ocr.xml" />
+</full-backup-content>

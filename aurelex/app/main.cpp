@@ -36,11 +36,11 @@ int main(int argc, char *argv[])
     //
     // Only the primary language may decide. On Android QLocale::uiLanguages()
     // returns the primary locale FOLLOWED BY every locale the APK ships
-    // resources for (en/ru/ja from resConfigs), each expanded into region/script
+    // resources for (en/ja from resConfigs), each expanded into region/script
     // forms. Iterating that whole list let an English-primary device fall
-    // through to the ru/ja catalog, because English is the untranslated base and
-    // has no .qm. So try the primary locale in full (ru_RU), then its language
-    // code (ru), then stop at English (no translator) — non-fatal.
+    // through to a translated catalog, because English is the untranslated base and
+    // has no .qm. So try the primary locale in full (ja_JP), then its language
+    // code (ja), then stop at English (no translator) — non-fatal.
     QTranslator *translator = new QTranslator(&app);
     QString loadedLocale;
     const QString primaryLocale = QLocale().uiLanguages().value(0);

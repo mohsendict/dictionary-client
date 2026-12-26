@@ -58,6 +58,20 @@ public:
     bool isRunning() const { return m_server && m_server->isListening(); }
     QString baseUrl() const;
     quint16 port() const { return m_port; }
+    // Random per-launch secret (32 hex chars = 128 bits). It is the first path
+    // segment of every URL the server answers (baseUrl() already ends with it),
+    // so another app on the device that finds the loopback port still cannot
+    // fetch anything without it.
+    QString token() const { return m_token; }
+
+    // Path guards for the /bres/ and /gdau/ routes (public for the host test).
+    // decodeFully(): percent-decodes repeatedly until stable (catches %252e).
+    // isSafeEnginePath(): false when the decoded suffix "<dictId>/<file>" has a
+    // whole ".." segment (with / or \ as separators), an empty dictId, or an
+    // absolute file part (drive letter "C:", UNC "//host" / "\\host").
+    // A substring such as "a..mp3" is fine.
+    static QString decodeFully(const QString &in);
+    static bool isSafeEnginePath(const QString &suffix);
 
 signals:
     void baseUrlChanged();
@@ -133,6 +147,7 @@ private:
                            const QString &contentType, const QByteArray &body, qint64 bodyLengthOverride = -1,
                            const QString &extraHeaders = QString());
     static void writeNotFound(Connection *conn);
+    static void writeForbidden(Connection *conn);
     static void writeBadRequest(Connection *conn, const QString &reason);
     static void writeServerError(Connection *conn, const QString &reason);
 
@@ -142,6 +157,7 @@ private:
 
     QPointer<QTcpServer> m_server;
     quint16 m_port = 0;
+    QString m_token;
 
     QMutex m_queueMutex;
     QWaitCondition m_queueReady;

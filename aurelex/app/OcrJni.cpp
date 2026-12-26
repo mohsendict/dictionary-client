@@ -60,6 +60,14 @@ Java_org_aurelex_pocket_dictionary_OcrEngine_nativeRecognize( JNIEnv * env, jcla
       return env->NewStringUTF( "ERR:could not load the OCR language packs" );
     }
     g_api->SetPageSegMode( tesseract::PSM_AUTO );
+    // 0.0.13: Persian line-drop fix (tesseract-ocr/tesseract#4582). textord's
+    // row-level noise rejection counts the dots of Arabic-script letters as
+    // noise specks and silently drops whole Persian lines before the LSTM sees
+    // them; textord_noise_rejrows=0 keeps them. Applied only when fas is loaded,
+    // so eng/deu/ita/fra behave exactly as before.
+    if ( ( "+" + langs + "+" ).find( "+fas+" ) != std::string::npos ) {
+      g_api->SetVariable( "textord_noise_rejrows", "0" );
+    }
     g_apiKey = key;
   }
 

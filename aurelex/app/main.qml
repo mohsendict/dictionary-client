@@ -5348,6 +5348,7 @@ text: root._stagingActive
         }
         MenuItem { implicitHeight: 40; font.pixelSize: 15; text: qsTr("Favorites"); onTriggered: root._openFavorites() }
         MenuItem { implicitHeight: 40; font.pixelSize: 15; text: qsTr("Clear history"); onTriggered: clearHistoryConfirm.open() }
+        MenuItem { implicitHeight: 40; font.pixelSize: 15; text: qsTr("Export favorites and history"); onTriggered: engine.exportFavoritesHistory() }
         MenuItem { implicitHeight: 40; font.pixelSize: 15; text: qsTr("Preferences"); onTriggered: settingsDialog.open() }
         MenuSeparator { }
         MenuItem { implicitHeight: 40; font.pixelSize: 15;

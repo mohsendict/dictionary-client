@@ -486,6 +486,36 @@ inline std::string findFirstExistingFile( std::initializer_list< std::string > f
   return {};
 }
 
+/// Dictionary Client 0.0.13: resource path containment.
+/// True when `path` exists and its canonical (symlink-resolved) form lies
+/// inside one of `roots` (each canonicalized too; empty or missing roots are
+/// skipped). Comparing canonical paths on both sides keeps a symlinked
+/// dictionary folder working while '..' or a symlink inside a resource tree
+/// that points outside it is refused.
+inline bool isInsideAnyRoot( const std::string & path, std::initializer_list< std::string > roots )
+{
+  const QString canon = QFileInfo( QString::fromStdString( path ) ).canonicalFilePath();
+  if ( canon.isEmpty() ) {
+    return false;
+  }
+  for ( const std::string & r : roots ) {
+    if ( r.empty() ) {
+      continue;
+    }
+    QString root = QFileInfo( QString::fromStdString( r ) ).canonicalFilePath();
+    if ( root.isEmpty() ) {
+      continue;
+    }
+    if ( !root.endsWith( QLatin1Char( '/' ) ) ) {
+      root += QLatin1Char( '/' );
+    }
+    if ( canon.startsWith( root ) ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 inline bool anyExistingFile( std::initializer_list< std::string > filePaths )
 {
   for ( const std::string & filePath : filePaths ) {

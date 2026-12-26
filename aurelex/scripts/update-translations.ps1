@@ -5,16 +5,16 @@
 #
 # Runs the host kit's lupdate.exe (app/main.qml + C++ sources) and lrelease.exe,
 # honoring AURELEX_QT_BASE / AURELEX_QT_HOST like app/build.ps1. Different
-# languages than the default ja/ru can be passed:
+# languages than the default ja can be passed:
 #
-#   scripts/update-translations.ps1 -Languages @("ru")
+#   scripts/update-translations.ps1 -Languages @("ja")
 #
 # Catalogs live in app/i18n/aurelex.<lang>.ts (sources) and the compiled
 # aurelex_<lang>.qm (embedded via the qt_add_resources("i18n") block in
 # app/CMakeLists.txt, loaded at startup by main.cpp).
 
 param(
-    [string[]]$Languages = @("ru", "ja"),
+    [string[]]$Languages = @("ja"),
     [switch]$NoCompile
 )
 

@@ -1,4 +1,4 @@
-Dictionary Client 0.0.12 (versionCode 12) - source
+Dictionary Client 0.0.13 (versionCode 13) - source
 Fork of Aurelex (GPLv3), goldendict-ng engine, Qt 6.9.3, Android arm64-v8a, minSdk 28, targetSdk 36.
 
 aurelex/        app + engine source with all Dictionary Client changes
@@ -13,4 +13,4 @@ Leptonica 1.85.0, Tesseract 5.5.5. CameraX 1.4.2.
 Release signing: supply your own keystore via AURELEX_KEYSTORE_PATH / AURELEX_KEYSTORE_PASSWORD /
 AURELEX_KEY_ALIAS / AURELEX_KEY_PASSWORD. The release keystore is NOT included.
 Build: cd aurelex; pwsh -NoProfile -File app/build.ps1 -Configuration Release
-       with AURELEX_VERSION_NAME=0.0.12 AURELEX_VERSION_CODE=12
+       with AURELEX_VERSION_NAME=0.0.13 AURELEX_VERSION_CODE=13

@@ -12,6 +12,10 @@
 //   3. a client that disconnects while its request is in flight does not crash
 //      the server and leaves no residue: the next request still resolves
 //      (design D3, and the "abandoned by the client" spec scenario).
+//   4. (0.0.13) every request must carry the per-launch token as its first path
+//      segment, and /bres/ + /gdau/ reject '..' segments in any encoding
+//      (../, %2e%2e%2f, ..%5c, double-encoded) and absolute file parts, while a
+//      legit nested resource and a name like "a..mp3" are still served.
 //
 // The stub lets a request block inside the "engine" until the test releases it,
 // which is how a wedge is simulated without touching real dictionaries.
@@ -159,6 +163,31 @@ int main(int argc, char **argv) {
         return 2;
     }
     const quint16 port = server.port();
+    const QByteArray tk = "/" + server.token().toUtf8();
+    if (server.token().size() != 32)
+        fail("token is not 32 hex chars: " + server.token());
+    if (!server.baseUrl().endsWith(server.token()))
+        fail("baseUrl does not end with the token: " + server.baseUrl());
+
+    struct SecCase { QByteArray path; int status; QByteArray bodyHas; const char *what; };
+    const QList<SecCase> secCases = {
+        { "/bres/d1/ok", 403, "", "missing token -> 403" },
+        { "/0123456789abcdef0123456789abcdef/bres/d1/ok", 403, "", "wrong token -> 403" },
+        { tk + "x/bres/d1/ok", 403, "", "token as prefix of a longer segment -> 403" },
+        { tk + "/bres/d1/../../etc/passwd", 403, "", "../ traversal -> 403" },
+        { tk + "/bres/d1/%2e%2e%2f%2e%2e%2fetc%2fpasswd", 403, "", "%2e%2e%2f traversal -> 403" },
+        { tk + "/bres/d1/..%5c..%5csecret.txt", 403, "", "..%5c (backslash) traversal -> 403" },
+        { tk + "/bres/d1/%252e%252e/secret", 403, "", "double-encoded %252e%252e -> 403" },
+        { tk + "/gdau/d1/sub/../../x.wav", 403, "", "gdau ../ traversal -> 403" },
+        { tk + "/bres/d1/C:%5cWindows%5cwin.ini", 403, "", "absolute drive path -> 403" },
+        { tk + "/bres/d1///etc/passwd", 403, "", "UNC-style absolute path -> 403" },
+        { tk + "/bres//etc/passwd", 403, "", "empty dictId (absolute) -> 403" },
+        { tk + "/bres/d1/img/sub/pic.png", 200, "OK:bres://d1/img/sub/pic.png", "legit nested resource served" },
+        { tk + "/gdau/d1/snd/a..mp3", 200, "OK:gdau://d1/snd/a..mp3", "'a..mp3' (substring, not a segment) served" },
+        { tk + "/bres/d1/%D9%83%D8%AA%D8%A7%D8%A8.png", 200, "OK:bres://d1/%D9%83", "percent-encoded Persian name served" },
+    };
+    int secIndex = 0;
+    QList<Client *> secClients;
 
     // One client per connection, kept alive for the whole run.
     Client clientHang, clientOk, clientAbandon, clientAfter, clientOpts;
@@ -167,7 +196,7 @@ int main(int argc, char **argv) {
     // sleep being long enough.
     enum Step {
         StartHang, WaitHangActive, StartOk, WaitOk, ReleaseHangs, WaitHangDone,
-        AbandonStart, AbandonAbort, StartAfter, WaitAfter, WaitOpts, Done
+        AbandonStart, AbandonAbort, StartAfter, WaitAfter, WaitOpts, SecStart, SecWait, Done
     };
     Step step = StartHang;
     int ticks = 0;
@@ -182,14 +211,14 @@ int main(int argc, char **argv) {
     QObject::connect(&tick, &QTimer::timeout, [&]() {
         switch (step) {
         case StartHang:
-            clientHang.get(port, "/bres/d1/hang");
+            clientHang.get(port, tk + "/bres/d1/hang");
             step = WaitHangActive;
             ticks = 0;
             break;
 
         case WaitHangActive:
             if (hangsActive() >= 1) {              // the wedge is in the engine
-                clientOk.get(port, "/bres/d1/ok");
+                clientOk.get(port, tk + "/bres/d1/ok");
                 step = WaitOk;
                 ticks = 0;
             } else if (++ticks > 80) {
@@ -236,7 +265,7 @@ int main(int argc, char **argv) {
             break;
 
         case AbandonStart:
-            clientAbandon.get(port, "/bres/d1/hang2");
+            clientAbandon.get(port, tk + "/bres/d1/hang2");
             step = AbandonAbort;
             ticks = 0;
             break;
@@ -257,7 +286,7 @@ int main(int argc, char **argv) {
             // Give the dying connection a chance to be reaped before the next
             // request, so this also exercises the "no residue" path.
             if (++ticks > 8) {
-                clientAfter.get(port, "/bres/d1/ok3");
+                clientAfter.get(port, tk + "/bres/d1/ok3");
                 step = WaitAfter;
                 ticks = 0;
             }
@@ -269,7 +298,7 @@ int main(int argc, char **argv) {
                     pass("request after an abandoned one still resolves (no residue)");
                 else
                     fail("request after abandon failed: " + clientAfter.resp.left(48));
-                clientOpts.request("OPTIONS", port, "/bres/d1/ok3");
+                clientOpts.request("OPTIONS", port, tk + "/bres/d1/ok3");
                 step = WaitOpts;
                 ticks = 0;
             } else if (++ticks > 120) {
@@ -288,12 +317,41 @@ int main(int argc, char **argv) {
                     fail("OPTIONS preflight missing CORS methods header: " + clientOpts.resp.left(200));
                 else
                     pass("OPTIONS preflight answered with CORS headers");
-                step = Done;
+                step = SecStart;
             } else if (++ticks > 80) {
                 fail("OPTIONS preflight never completed");
                 step = Done;
             }
             break;
+
+        case SecStart:
+            if (secIndex >= secCases.size()) { step = Done; break; }
+            secClients.append(new Client(&app));
+            secClients.last()->get(port, secCases.at(secIndex).path);
+            step = SecWait;
+            ticks = 0;
+            break;
+
+        case SecWait: {
+            Client *c = secClients.last();
+            const SecCase &sc = secCases.at(secIndex);
+            if (c->done) {
+                const QByteArray want = "HTTP/1.1 " + QByteArray::number(sc.status);
+                if (!c->resp.startsWith(want))
+                    fail(QString::fromLatin1(sc.what) + ": got " + QString::fromUtf8(c->resp.left(40)));
+                else if (!sc.bodyHas.isEmpty() && !c->resp.contains(sc.bodyHas))
+                    fail(QString::fromLatin1(sc.what) + ": body " + QString::fromUtf8(c->resp.right(60)));
+                else
+                    pass(sc.what);
+                ++secIndex;
+                step = SecStart;
+            } else if (++ticks > 120) {
+                fail(QString::fromLatin1(sc.what) + ": never completed");
+                ++secIndex;
+                step = SecStart;
+            }
+            break;
+        }
 
         case Done:
             tick.stop();

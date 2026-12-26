@@ -7,6 +7,8 @@
 #include <QMimeType>
 #include <QMutexLocker>
 #include <QNetworkProxy>
+#include <QRandomGenerator>
+#include <QUrl>
 #include <QScopedPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -155,8 +157,52 @@ ArticleServer::ResourceJob *ArticleServer::takeNextJob() {
     return m_queue.takeFirst();
 }
 
+QString ArticleServer::decodeFully(const QString &in) {
+    QString cur = in;
+    for (int i = 0; i < 8; ++i) {
+        const QString next = QUrl::fromPercentEncoding(cur.toUtf8());
+        if (next == cur) break;
+        cur = next;
+    }
+    return cur;
+}
+
+bool ArticleServer::isSafeEnginePath(const QString &suffix) {
+    QString p = decodeFully(suffix);
+    if (p.isEmpty()) return false;
+    if (p.contains(QChar(0))) return false;
+    p.replace(QChar('\\'), QChar('/'));
+    // Empty dictId ("/bres//etc/passwd") or a leading slash is never an engine URL.
+    if (p.startsWith(QChar('/'))) return false;
+    const QStringList segs = p.split(QChar('/'));
+    for (const QString &seg : segs) {
+        if (seg == QStringLiteral("..")) return false;
+    }
+    // File part (everything after "<dictId>/"): reject absolute forms. A single
+    // leading slash ("bres://id//img/a.png", emitted by MDX for src="/img/a.png")
+    // is resolved by every loader relative to the dictionary, so it stays.
+    const int slash = p.indexOf(QChar('/'));
+    if (slash >= 0) {
+        const QString file = p.mid(slash + 1);
+        if (file.startsWith(QStringLiteral("//"))) return false;            // UNC / //host
+        if (file.size() >= 2 && file.at(1) == QChar(':') && file.at(0).isLetter())
+            return false;                                                   // C:/...
+        const QString f1 = file.startsWith(QChar('/')) ? file.mid(1) : file;
+        if (f1.size() >= 2 && f1.at(1) == QChar(':') && f1.at(0).isLetter())
+            return false;                                                   // /C:/...
+    }
+    return true;
+}
+
 bool ArticleServer::listen() {
     if (isRunning()) return true;
+    if (m_token.isEmpty()) {
+        quint32 words[4];
+        QRandomGenerator::system()->fillRange(words);
+        QString t;
+        for (quint32 w : words) t += QStringLiteral("%1").arg(w, 8, 16, QChar('0'));
+        m_token = t;
+    }
     auto *server = new QTcpServer(this);
     server->setProxy(QNetworkProxy::NoProxy); // explicit: no env-inherited proxy on Android
     if (!server->listen(QHostAddress::LocalHost)) {
@@ -168,7 +214,7 @@ bool ArticleServer::listen() {
     m_port = server->serverPort();
     connect(server, &QTcpServer::newConnection, this, &ArticleServer::onIncomingConnection);
     startSlots();
-    qInfo() << "[article-server] listening on" << baseUrl();
+    qInfo() << "[article-server] listening on 127.0.0.1:" << m_port << "(token-protected)";
     emit runningChanged();
     emit baseUrlChanged();
     return true;
@@ -186,7 +232,7 @@ void ArticleServer::close() {
 
 QString ArticleServer::baseUrl() const {
     if (!isRunning()) return QString();
-    return QStringLiteral("http://127.0.0.1:%1").arg(m_port);
+    return QStringLiteral("http://127.0.0.1:%1/%2").arg(m_port).arg(m_token);
 }
 
 void ArticleServer::onIncomingConnection() {
@@ -258,13 +304,22 @@ ArticleServer::Route ArticleServer::classify(const QString &pathIn) {
     return { Kind::Asset, suffix };
 }
 
-void ArticleServer::handle(Connection *conn, const QString &method, const QString &pathIn, const QString &rawHeaders) {
+void ArticleServer::handle(Connection *conn, const QString &method, const QString &pathWithToken, const QString &rawHeaders) {
     Q_UNUSED(rawHeaders);
     if (!conn || !conn->alive()) return;
+    // Per-launch token: the first path segment must be exactly m_token.
+    // Everything else (no token, wrong token, token as a prefix) is 403.
+    const QString tokenPrefix = QStringLiteral("/") + m_token + QStringLiteral("/");
+    if (m_token.isEmpty() || !pathWithToken.startsWith(tokenPrefix)) {
+        writeForbidden(conn);
+        conn->socket->disconnectFromHost();
+        return;
+    }
+    const QString pathIn = pathWithToken.mid(tokenPrefix.size() - 1); // keeps leading '/'
     // CORS preflight: with the article loaded baseless (Qt 6.9.3 loadHtml
     // workaround, see main.qml _blankInline), the page origin is opaque, so
     // Dark Reader's stylesheet fetch preflights cross-origin. Answer the
-    // preflight directly; the loopback socket only ever serves this app.
+    // preflight directly (only on token URLs, checked above).
     if (method == QStringLiteral("OPTIONS")) {
         writeReply(conn, 204, QStringLiteral("No Content"), QStringLiteral("text/plain"),
                    QByteArray(), -1,
@@ -321,6 +376,12 @@ void ArticleServer::handle(Connection *conn, const QString &method, const QStrin
         return;
     }
 
+    if (!isSafeEnginePath(route.suffix)) {
+        qWarning() << "[article-server] rejected unsafe resource path";
+        writeForbidden(conn);
+        conn->socket->disconnectFromHost();
+        return;
+    }
     const QString schemePrefix =
         (route.kind == Kind::Bres) ? QStringLiteral("bres://") : QStringLiteral("gdau://");
     submitResource(conn, route.kind, schemePrefix + route.suffix, method == QStringLiteral("HEAD"));
@@ -403,8 +464,12 @@ void ArticleServer::writeReply(Connection *conn, int status, const QString &stat
     const qint64 len = (bodyLengthOverride < 0) ? body.size() : bodyLengthOverride;
     // CORS: the article page may carry an opaque origin (baseless loadHtml on
     // Qt 6.9.3, see main.qml), so Dark Reader's stylesheet fetch and any other
-    // subresource fetch must be allowed cross-origin. The socket binds
-    // localhost only, so a wildcard origin exposes nothing beyond this app.
+    // subresource fetch must be allowed cross-origin, hence the wildcard.
+    // Binding to 127.0.0.1 does NOT make this private: any app on the device
+    // (and any page in any browser) can reach a loopback port. What protects
+    // the dictionaries is the per-launch random token in the first path
+    // segment plus the '..'/absolute-path guard on /bres/ and /gdau/; a caller
+    // without the token gets 403 before anything is read.
     const QByteArray headers =
         QStringLiteral("HTTP/1.1 %1 %2\r\n"
                        "Content-Type: %3\r\n"
@@ -426,6 +491,10 @@ void ArticleServer::writeReply(Connection *conn, int status, const QString &stat
 
 void ArticleServer::writeNotFound(Connection *conn) {
     writeReply(conn, 404, QStringLiteral("Not Found"), QStringLiteral("text/plain"), QByteArray("Not Found"));
+}
+
+void ArticleServer::writeForbidden(Connection *conn) {
+    writeReply(conn, 403, QStringLiteral("Forbidden"), QStringLiteral("text/plain"), QByteArray("Forbidden"));
 }
 
 void ArticleServer::writeBadRequest(Connection *conn, const QString &reason) {

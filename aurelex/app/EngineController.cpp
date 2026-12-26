@@ -34,6 +34,8 @@
 #include <QGuiApplication>
 #include <QCoreApplication>
 #include <QLocale>
+#include <QDate>
+#include <QDateTime>
 #include <QThread>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -44,6 +46,7 @@
 #include <climits>
 #if defined(Q_OS_ANDROID)
 #include <QJniObject>
+#include <QJniEnvironment>
 #endif
 
 // --- diagnostic log (aurelex.log) ---
@@ -3332,6 +3335,10 @@ void EngineController::saveHistory()
         QJsonObject o;
         o.insert("word", m.value("word").toString());
         o.insert("group", m.value("group").toInt());
+        // 0.0.13: when the entry was added (UTC, ISO-8601); absent on entries
+        // recorded by older versions.
+        if (!m.value("ts").toString().isEmpty())
+            o.insert("ts", m.value("ts").toString());
         arr.append(o);
     }
     f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
@@ -3372,6 +3379,10 @@ void EngineController::saveFavorites()
         QJsonObject o;
         o.insert("word", m.value("word").toString());
         o.insert("group", m.value("group").toInt());
+        // 0.0.13: when the entry was added (UTC, ISO-8601); absent on entries
+        // recorded by older versions.
+        if (!m.value("ts").toString().isEmpty())
+            o.insert("ts", m.value("ts").toString());
         arr.append(o);
     }
     f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
@@ -3674,7 +3685,7 @@ void EngineController::removeStagingFile()
     f.remove();
 }
 
-// ---------- Remote catalog fetch (QNetworkAccessManager) ----------
+// ---------- Remote catalog fetch (Android: CatalogFetch.java HTTPS; host: QNetworkAccessManager) ----------
 
 void EngineController::fetchCatalog()
 {
@@ -3703,92 +3714,143 @@ void EngineController::fetchCatalog()
     if (m_catalogFetchInFlight) return;
     m_catalogFetchInFlight = true;
 
+    const QString ims = (m_manifestValid && m_manifestFetched.isValid())
+        // If-Modified-Since is an HTTP date, and the parser's own timestamp is
+        // local time, so format it in UTC.
+        ? QLocale::c().toString(m_manifestFetched.toUTC(), QStringLiteral("ddd, dd MMM yyyy hh:mm:ss 'GMT'"))
+        : QString();
+    qInfo() << "[aurelex] fetching remote catalog:" << m_remoteCatalogUrl;
+#if defined(Q_OS_ANDROID)
+    // 0.0.13: Android's own HTTPS stack (the APK ships no Qt TLS backend, so
+    // QNetworkAccessManager could never load the https:// catalog on a device).
+    // CatalogFetch runs on a Java thread; a timer polls it, like OcrPacks.
+    QJniObject::callStaticMethod<void>("org/aurelex/pocket/dictionary/CatalogFetch", "start",
+        "(Ljava/lang/String;Ljava/lang/String;JI)V",
+        QJniObject::fromString(m_remoteCatalogUrl).object<jstring>(),
+        QJniObject::fromString(ims).object<jstring>(),
+        jlong(kCatalogMaxBytes), jint(kCatalogFetchTimeoutMs));
+    m_catalogFetchStartMs = QDateTime::currentMSecsSinceEpoch();
+    if (!m_catalogPoll) {
+        m_catalogPoll = new QTimer(this);
+        m_catalogPoll->setInterval(250);
+        connect(m_catalogPoll, &QTimer::timeout, this, &EngineController::pollCatalogFetch);
+    }
+    m_catalogPoll->start();
+#else
     if (!m_net) {
         m_net = new QNetworkAccessManager(this);
     }
     QNetworkRequest req{QUrl(m_remoteCatalogUrl)};
-    // The catalog is a static document, so a conditional request is the polite
-    // thing and keeps the transfer to a 304 when nothing changed.
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setHeader(QNetworkRequest::UserAgentHeader, QByteArrayLiteral("Aurelex"));
-    if (m_manifestValid && m_manifestFetched.isValid()) {
-        // A raw header, not a QVariant attribute: If-Modified-Since is an HTTP
-        // date, and the parser's own timestamp is local time, so format it.
-        req.setRawHeader("If-Modified-Since",
-                         m_manifestFetched.toUTC().toString(Qt::RFC2822Date).toLatin1());
-    }
-
-    qInfo() << "[aurelex] fetching remote catalog:" << m_remoteCatalogUrl;
+    if (!ims.isEmpty())
+        req.setRawHeader("If-Modified-Since", ims.toLatin1());
     QNetworkReply *reply = m_net->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply]{
         reply->deleteLater();
-        m_catalogFetchInFlight = false;
-        m_catalogLoading = false;
-        // A 304 is a SUCCESS: our cached copy is still current.
-        const int status = reply->attribute(
-            QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status == 304 && m_manifestValid) {
-            m_catalogReachable = true;
-            m_catalogError.clear();
-            m_manifestFetched = QDateTime::currentDateTime();
-            cacheManifest();
-            refreshCatalogEntries();
-            emit catalogChanged();
-            return;
-        }
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 304) { finishCatalogFetch(304, QString(), QByteArray(), false); return; }
         if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
-            // Unreachable. Report it and LEAVE THE LAST GOOD MANIFEST IN PLACE:
-            // a previously-read catalog still renders (read-only) and only
-            // download attempts fail.
-            m_catalogReachable = false;
-            m_catalogError = reply->error() != QNetworkReply::NoError
-                    ? reply->errorString()
-                    : QStringLiteral("HTTP %1").arg(status);
-            qWarning() << "[aurelex] remote catalog unreachable:" << m_catalogError;
-            refreshCatalogEntries();
-            emit catalogChanged();
+            finishCatalogFetch(status, reply->error() != QNetworkReply::NoError
+                                   ? reply->errorString() : QStringLiteral("HTTP %1").arg(status),
+                               QByteArray(), false);
             return;
         }
         const QByteArray body = reply->readAll();
-        // A small catalog is a maintenance mistake, not a data set.
-        if (body.size() > kCatalogMaxBytes) {
-            m_catalogReachable = false;
-            m_catalogError = QStringLiteral("catalog document is unexpectedly large");
-            qWarning() << "[aurelex] remote catalog too large:" << body.size() << "bytes";
-            emit catalogChanged();
-            return;
-        }
-        RemoteCatalog::Manifest m;
-        QString err;
-        if (!RemoteCatalog::parseManifest(body, &m, &err)) {
-            // Reject the document rather than showing part of it; the previous
-            // good manifest stays as the fallback.
-            m_catalogReachable = false;
-            m_catalogError = err;
-            qWarning() << "[aurelex] remote catalog rejected:" << err;
-            emit catalogChanged();
-            return;
-        }
-        m_manifest = m;
-        m_manifestRaw = QString::fromUtf8(body);
-        m_manifestValid = true;
-        m_manifestFetched = QDateTime::currentDateTime();
-        m_catalogReachable = true;
-        m_catalogError.clear();
-        cacheManifest();
-        refreshCatalogEntries();
-        emit catalogChanged();
-        qInfo() << "[aurelex] remote catalog ok:" << m.entries.size() << "entries";
+        finishCatalogFetch(status, QString(), body, body.size() > kCatalogMaxBytes);
     });
-    // A dead link must not leave the catalog spinner up forever. The reply is
-    // captured through a QPointer: the finished handler above deleteLater()s it,
-    // so a raw capture would dereference freed memory when this fires 15s later
-    // (SIGSEGV on the UI thread) on every fetch whose reply finished first.
+    // A dead link must not leave the catalog spinner up forever (QPointer: the
+    // finished handler deleteLater()s the reply).
     QPointer<QNetworkReply> replyGuard(reply);
     QTimer::singleShot(kCatalogFetchTimeoutMs, this, [replyGuard]{
         if (replyGuard && replyGuard->isRunning()) replyGuard->abort();
     });
+#endif
+}
+
+void EngineController::pollCatalogFetch()
+{
+#if defined(Q_OS_ANDROID)
+    const QString st = QJniObject::callStaticObjectMethod("org/aurelex/pocket/dictionary/CatalogFetch",
+        "state", "()Ljava/lang/String;").toString();
+    if (st == QLatin1String("run") || st == QLatin1String("idle")) {
+        // Java enforces connect/read timeouts; this is a last-resort guard so
+        // the spinner can never stay up forever.
+        if (QDateTime::currentMSecsSinceEpoch() - m_catalogFetchStartMs > 4LL * kCatalogFetchTimeoutMs) {
+            m_catalogPoll->stop();
+            finishCatalogFetch(0, QStringLiteral("timed out"), QByteArray(), false);
+        }
+        return;
+    }
+    m_catalogPoll->stop();
+    if (st == QLatin1String("304")) {
+        finishCatalogFetch(304, QString(), QByteArray(), false);
+    } else if (st == QLatin1String("big")) {
+        finishCatalogFetch(200, QString(), QByteArray(), true);
+    } else if (st.startsWith(QLatin1String("ok:"))) {
+        const QString body = QJniObject::callStaticObjectMethod("org/aurelex/pocket/dictionary/CatalogFetch",
+            "body", "()Ljava/lang/String;").toString();
+        finishCatalogFetch(st.mid(3).toInt(), QString(), body.toUtf8(), false);
+    } else {
+        finishCatalogFetch(0, st.startsWith(QLatin1String("err:")) ? st.mid(4) : st, QByteArray(), false);
+    }
+#endif
+}
+
+void EngineController::finishCatalogFetch(int status, const QString &error, const QByteArray &body, bool tooLarge)
+{
+    m_catalogFetchInFlight = false;
+    m_catalogLoading = false;
+    // A 304 is a SUCCESS: our cached copy is still current.
+    if (status == 304 && m_manifestValid) {
+        m_catalogReachable = true;
+        m_catalogError.clear();
+        m_manifestFetched = QDateTime::currentDateTime();
+        cacheManifest();
+        refreshCatalogEntries();
+        emit catalogChanged();
+        return;
+    }
+    if (!error.isEmpty() || status < 200 || status >= 300) {
+        // Unreachable. Report it and LEAVE THE LAST GOOD MANIFEST IN PLACE:
+        // a previously-read catalog still renders (read-only) and only
+        // download attempts fail.
+        m_catalogReachable = false;
+        m_catalogError = !error.isEmpty() ? error : QStringLiteral("HTTP %1").arg(status);
+        qWarning() << "[aurelex] remote catalog unreachable:" << m_catalogError;
+        refreshCatalogEntries();
+        emit catalogChanged();
+        return;
+    }
+    if (tooLarge || body.size() > kCatalogMaxBytes) {
+        m_catalogReachable = false;
+        m_catalogError = QStringLiteral("catalog document is unexpectedly large");
+        qWarning() << "[aurelex] remote catalog too large";
+        emit catalogChanged();
+        return;
+    }
+    RemoteCatalog::Manifest m;
+    QString err;
+    if (!RemoteCatalog::parseManifest(body, &m, &err)) {
+        // Reject the document rather than showing part of it; the previous
+        // good manifest stays as the fallback.
+        m_catalogReachable = false;
+        m_catalogError = err;
+        qWarning() << "[aurelex] remote catalog rejected:" << err;
+        emit catalogChanged();
+        return;
+    }
+    m_manifest = m;
+    m_manifestRaw = QString::fromUtf8(body);
+    m_manifestValid = true;
+    m_manifestFetched = QDateTime::currentDateTime();
+    m_catalogReachable = true;
+    m_catalogError.clear();
+    cacheManifest();
+    refreshCatalogEntries();
+    emit catalogChanged();
+    qInfo() << "[aurelex] remote catalog ok:" << m.entries.size() << "entries";
 }
 
 void EngineController::refreshCatalog()
@@ -4616,6 +4678,7 @@ void EngineController::recordHistory(const QString &word)
     QVariantMap head;
     head.insert("word", word);
     head.insert("group", group);
+    head.insert("ts", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
     updated.append(head);
     for (const QVariant &entry : m_history) {
         const QVariantMap m = entry.toMap();
@@ -4647,6 +4710,7 @@ void EngineController::toggleFavorite(const QString &word)
         QVariantMap m;
         m.insert("word", word);
         m.insert("group", group);
+        m.insert("ts", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
         updated.append(m);
     }
     setFavorites(updated);
@@ -4693,10 +4757,71 @@ void EngineController::toggleFavoriteEntry(const QString &word, int group)
         QVariantMap m;
         m.insert("word", word);
         m.insert("group", group);
+        m.insert("ts", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
         updated.append(m);
     }
     setFavorites(updated);
     saveFavorites();
+}
+
+namespace {
+QString csvField(const QString &v)
+{
+    // RFC 4180: quote when the field holds a comma, quote, CR or LF; double
+    // embedded quotes. A leading = + - @ is left as-is (dictionary words such
+    // as "-ing" must survive; this is a data export, not a spreadsheet macro).
+    if (v.contains(QLatin1Char(',')) || v.contains(QLatin1Char('"'))
+        || v.contains(QLatin1Char('\n')) || v.contains(QLatin1Char('\r'))) {
+        QString q = v;
+        q.replace(QLatin1String("\""), QLatin1String("\"\""));
+        return QLatin1Char('"') + q + QLatin1Char('"');
+    }
+    return v;
+}
+} // namespace
+
+QByteArray EngineController::buildFavoritesHistoryCsv() const
+{
+    QString csv;
+    // Anki (2.1.55+) reads these header lines: comma separator, plain text,
+    // column names. The first column is the word, so it becomes the card front.
+    csv += QStringLiteral("#separator:Comma\n#html:false\n#columns:word,type,language pair,timestamp\n");
+    auto emit_ = [&](const QVariantList &list, const QString &type) {
+        for (const QVariant &entry : list) {
+            const QVariantMap m = entry.toMap();
+            const QString word = m.value("word").toString();
+            if (word.isEmpty()) continue;
+            const int group = m.value("group").toInt();
+            const QString pair = group == 0 ? QString() : groupName(group);
+            csv += csvField(word) + QLatin1Char(',') + type + QLatin1Char(',')
+                 + csvField(pair == QLatin1String("All") ? QString() : pair) + QLatin1Char(',')
+                 + csvField(m.value("ts").toString()) + QLatin1Char('\n');
+        }
+    };
+    emit_(m_favorites, QStringLiteral("favorite"));
+    emit_(m_history, QStringLiteral("history"));
+    // UTF-8 with BOM so Excel/LibreOffice detect the encoding (Persian, German
+    // umlauts, French accents survive).
+    return QByteArray("\xEF\xBB\xBF") + csv.toUtf8();
+}
+
+QByteArray EngineController::exportFavoritesHistory()
+{
+    const QByteArray bytes = buildFavoritesHistoryCsv();
+    const QString fileName = QStringLiteral("dictionary-client-favorites-history-%1.csv")
+        .arg(QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd")));
+#if defined(Q_OS_ANDROID)
+    QJniEnvironment env;
+    jbyteArray arr = env->NewByteArray(bytes.size());
+    env->SetByteArrayRegion(arr, 0, bytes.size(), reinterpret_cast<const jbyte *>(bytes.constData()));
+    QJniObject::callStaticMethod<void>("org/aurelex/pocket/dictionary/AurelexActivity", "exportCsv",
+        "([BLjava/lang/String;)V", arr, QJniObject::fromString(fileName).object<jstring>());
+    env->DeleteLocalRef(arr);
+#else
+    QFile f(m_appDir + QLatin1Char('/') + fileName);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(bytes);
+#endif
+    return bytes;
 }
 
 void EngineController::clearHistory()

@@ -87,7 +87,6 @@ qt_add_resources(aurelex "i18n"
     PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/i18n"
     FILES
-        "${CMAKE_CURRENT_SOURCE_DIR}/i18n/aurelex_ru.qm"
         "${CMAKE_CURRENT_SOURCE_DIR}/i18n/aurelex_ja.qm"
 )
 target_include_directories(aurelex PRIVATE

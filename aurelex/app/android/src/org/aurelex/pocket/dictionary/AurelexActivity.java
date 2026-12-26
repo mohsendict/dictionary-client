@@ -26,6 +26,9 @@ public class AurelexActivity extends QtActivity {
     private static final String TAG = "Aurelex";
 
     private static final int REQUEST_PICK_DICTIONARY_FOLDER = 2001;
+    // 0.0.13: "Export favorites and history" (SAF ACTION_CREATE_DOCUMENT).
+    private static final int REQUEST_EXPORT_CSV = 2003;
+    private static volatile byte[] sPendingExport = null;
 
     private static MediaPlayer sAudioPlayer = null;
 
@@ -1046,8 +1049,8 @@ public class AurelexActivity extends QtActivity {
                     | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             // Open the picker INSIDE a normal, grantable folder rather than the
             // shared-storage ROOT. Android refuses to hand out access to the
-            // storage root, so a picker that opens there shows the "Выберите
-            // другую папку / protected" card and the user is stuck (and
+            // storage root, so a picker that opens there shows the "Choose another
+            // folder / protected" card and the user is stuck (and
             // DocumentsUI remembers that location, so every later pick lands
             // there again). We point EXTRA_INITIAL_URI at "primary:Aurelex", a
             // folder we create if missing; the user can still navigate anywhere
@@ -1098,6 +1101,10 @@ public class AurelexActivity extends QtActivity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == StorageLocation.REQUEST_PICK_STORAGE_FOLDER) {
             StorageLocation.onFolderPicked(resultCode == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
+        if (requestCode == REQUEST_EXPORT_CSV) {
+            finishExportCsv(resultCode, data);
             return;
         }
         if (requestCode != REQUEST_PICK_DICTIONARY_FOLDER) return;
@@ -1842,6 +1849,55 @@ public class AurelexActivity extends QtActivity {
                 android.util.Log.w(TAG, "openCrashLog: " + e);
             }
         });
+    }
+
+    /**
+     * 0.0.13: asks the user where to save the favorites/history CSV (SAF
+     * ACTION_CREATE_DOCUMENT, API 19+), then writes the bytes the native side
+     * built (UTF-8 with BOM) in onActivityResult and shows a toast.
+     */
+    public static void exportCsv(final byte[] content, final String fileName) {
+        final android.app.Activity a = sActivity;
+        if (a == null || content == null) return;
+        sPendingExport = content;
+        a.runOnUiThread(() -> {
+            try {
+                final android.content.Intent i = new android.content.Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("text/csv");
+                i.putExtra(Intent.EXTRA_TITLE, fileName);
+                a.startActivityForResult(i, REQUEST_EXPORT_CSV);
+            } catch (Exception e) {
+                sPendingExport = null;
+                android.util.Log.w(TAG, "exportCsv: " + e);
+                android.widget.Toast.makeText(a, "Export failed: no file picker available",
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void finishExportCsv(int resultCode, android.content.Intent data) {
+        final byte[] content = sPendingExport;
+        sPendingExport = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null || content == null) {
+            android.widget.Toast.makeText(this, "Export cancelled", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final android.net.Uri uri = data.getData();
+        try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "w")) {
+            if (out == null) throw new java.io.IOException("cannot open the file");
+            out.write(content);
+            out.flush();
+            String name = uri.getLastPathSegment();
+            if (name != null && name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
+            android.widget.Toast.makeText(this, "Exported favorites and history"
+                    + (name != null && !name.isEmpty() ? " to " + name : ""),
+                    android.widget.Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "finishExportCsv: " + e);
+            android.widget.Toast.makeText(this, "Export failed: " + e.getMessage(),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Starts OCR: camera (CameraX) or a photo from the gallery. */

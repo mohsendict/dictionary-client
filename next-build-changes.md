@@ -24,3 +24,18 @@ Keep: all formats, Persian RTL, TTS rules, storage setting, release key, Android
 Size estimate after trim + OCR: ~50-55 MB (OCR libs + CameraX ~4-6 MB), packs a few MB each, stored in the data folder.
 20. (added 19:29) Remove the "DC Crash Log" launcher icon from the home screen (leftover debug launcher activity in 0.0.5). Crash log may stay reachable from Settings/menu only, not as a launcher entry.
 GO given by Mohsen 2026-12-07 19:29 UTC: build 0.0.6.
+
+## Queued for 0.0.13 (Mohsen 2026-12-11: wait for more changes before building)
+- Tesseract Persian line-drop fix (one config setting), held until more changes are collected.
+
+## 0.0.13 GO (Mohsen 2026-12-26 07:49 UTC): "apply them"
+- ArticleServer: reject '..' segments + absolute paths for bres/gdau; canonical path containment in DSL/XDXF/GLS loaders (allow dict folder, resource dirs, zip); random per-launch token as first URL segment; tests for ../, %2e%2e%2f, missing token. Keep Access-Control-Allow-Origin unless dark mode verified without it.
+- OCR packs: pin tessdata_fast commit, verify size + SHA-256 before renaming .part.
+- Online catalog: fetch via Java HTTPS (like OcrPacks), not Qt QNAM.
+- Backup rules: fullBackupContent + dataExtractionRules, only history/favorites/groups/settings.
+- New: Export favorites and history to CSV (Anki-friendly).
+- Russian translation left as is (English UI only matters).
+- Plus queued Tesseract Persian line-drop fix.
+- Must not drop any dictionary format.
+- 2026-12-26 07:51 UTC (Mohsen): remove the Russian UI translation entirely (UI English for Russian); Russian dictionaries / engine Cyrillic handling untouched; Japanese stays.
+- DONE 2026-12-26 08:20 UTC: all items above built into 0.0.13 (see logs/PROGRESS.md).

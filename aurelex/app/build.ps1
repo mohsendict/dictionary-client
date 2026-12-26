@@ -545,7 +545,7 @@ android {
     }
 
     defaultConfig {
-        resConfigs "en", "ru", "ja"
+        resConfigs "en", "ja"
         minSdkVersion qtMinSdkVersion
         targetSdkVersion qtTargetSdkVersion
         ndk.abiFilters = qtTargetAbiList.split(",")
@@ -625,13 +625,14 @@ if ($Configuration -eq "Release") {
 }
 
 # androiddeployqt's own template narrows packaged resources to the English
-# config (resConfig "en"). The localization change ships ru/ja alternate
+# config (resConfig "en"). The localization change ships ja alternate (Russian UI removed in 0.0.13)
 # strings, so widen the kept configs on every run (idempotent patch).
 if (Test-Path $bgPath) {
     $bgNow = Get-Content $bgPath -Raw
-    if ($bgNow -match 'resConfig\s+"en"') {
-        Set-Content $bgPath ($bgNow -replace 'resConfig\s+"en"', 'resConfigs "en", "ru", "ja"') -NoNewline
-        Write-Host "Patched resConfig to keep en/ru/ja locales." -ForegroundColor Yellow
+    $rcPattern = 'resConfigs?\s+"en"(\s*,\s*"(ru|ja)")*'
+    if ($bgNow -match $rcPattern -and $Matches[0] -ne 'resConfigs "en", "ja"') {
+        Set-Content $bgPath ($bgNow -replace $rcPattern, 'resConfigs "en", "ja"') -NoNewline
+        Write-Host "Patched resConfig to keep en/ja locales." -ForegroundColor Yellow
     }
 }
 

@@ -330,6 +330,11 @@ public:
     Q_INVOKABLE void removeHistoryEntry(const QString &word, int group);
     Q_INVOKABLE void toggleFavoriteEntry(const QString &word, int group);
     Q_INVOKABLE void clearHistory();
+    // 0.0.13: favorites + history as an Anki-friendly CSV (UTF-8 with BOM;
+    // word, type, language pair/group, ISO-8601 timestamp). On Android the user
+    // picks where to save it (SAF); returns the CSV so a host test can check it.
+    Q_INVOKABLE QByteArray exportFavoritesHistory();
+    QByteArray buildFavoritesHistoryCsv() const;
 
     // Milestone 6: incoming lookup intents. The Java shell (AurelexActivity)
     // writes the captured word into shared_prefs/intent.xml on every
@@ -999,6 +1004,13 @@ private:
     struct OcrDl { qint64 received = 0; qint64 total = 0; };
     QTimer *m_ocrPoll = nullptr;
     void pollOcrDownloads();
+    // 0.0.13: catalog fetch over Android HTTPS (CatalogFetch.java), polled.
+    QTimer *m_catalogPoll = nullptr;
+    qint64 m_catalogFetchStartMs = 0;
+    void pollCatalogFetch();
+    // status: HTTP status (304 = not modified); error non-empty = unreachable;
+    // tooLarge = body exceeded kCatalogMaxBytes.
+    void finishCatalogFetch(int status, const QString &error, const QByteArray &body, bool tooLarge);
     QMap<QString, OcrDl> m_ocrDl;          // active OCR pack downloads by code
     QMap<QString, QString> m_ocrError;     // last failure message by code
     // A fetch already in flight, so a refresh tap does not stack replies.
